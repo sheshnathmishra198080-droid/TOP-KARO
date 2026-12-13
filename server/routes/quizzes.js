@@ -60,7 +60,7 @@ function evaluateQuestion(qRow, userAnswer) {
 }
 
 router.get('/', (req, res) => {
-  const { classNumber, subjectSlug, chapterId } = req.query;
+  const { classNumber, subjectSlug, chapterId, q = '' } = req.query;
   let sql = `
     SELECT q.id, q.chapter_id, q.title, q.description, q.default_difficulty, q.time_limit_minutes,
            c.title AS chapter_title, c.slug AS chapter_slug, c.chapter_number,
@@ -87,7 +87,13 @@ router.get('/', (req, res) => {
     sql += ' AND c.id = ?';
     params.push(Number(chapterId));
   }
-  sql += ' GROUP BY q.id HAVING question_count > 0 ORDER BY cl.number DESC, question_count DESC, q.id ASC';
+  const search = String(q || '').trim();
+  if (search) {
+    const like = `%${search}%`;
+    sql += ' AND (c.title LIKE ? OR s.name LIKE ? OR q.title LIKE ?)';
+    params.push(like, like, like);
+  }
+  sql += ' GROUP BY q.id HAVING question_count > 0 ORDER BY cl.number DESC, c.is_popular DESC, c.chapter_number ASC, q.id ASC';
 
   const quizzes = db.prepare(sql).all(...params);
   res.json({ quizzes });

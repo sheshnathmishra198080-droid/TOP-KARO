@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, Lightbulb, Zap } from 'lucide-react';
-import { apiFetch, REVISION_CATEGORY_LABELS } from '../lib/api';
+import { ALL_CBSE_SUBJECT_OPTIONS, apiFetch, REVISION_CATEGORY_LABELS } from '../lib/api';
 
 export default function QuickRevisionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -97,14 +97,9 @@ export default function QuickRevisionPage() {
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-sm font-semibold"
             >
               <option value="">All Subjects</option>
-              <option value="science">Science</option>
-              <option value="mathematics">Mathematics</option>
-              <option value="physics">Physics</option>
-              <option value="chemistry">Chemistry</option>
-              <option value="biology">Biology</option>
-              <option value="social-science">Social Science</option>
-              <option value="economics">Economics</option>
-              <option value="evs">Environmental Studies (EVS)</option>
+              {ALL_CBSE_SUBJECT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
           </div>
 

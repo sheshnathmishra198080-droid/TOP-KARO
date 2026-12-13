@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckCircle2, ClipboardCheck, Eye, FileText, Search, Zap } from 'lucide-react';
 import SearchBar from '../components/SearchBar';
-import { apiFetch, MATERIAL_LABELS, PAPER_TYPE_LABELS } from '../lib/api';
+import { ALL_CBSE_SUBJECT_OPTIONS, apiFetch, MATERIAL_LABELS, PAPER_TYPE_LABELS } from '../lib/api';
 import { useApp } from '../context/AppContext';
 
 export default function SearchPage() {
@@ -127,14 +127,9 @@ export default function SearchPage() {
             className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-1.5 text-xs font-bold"
           >
             <option value="">All Subjects</option>
-            <option value="science">Science</option>
-            <option value="mathematics">Mathematics</option>
-            <option value="physics">Physics</option>
-            <option value="chemistry">Chemistry</option>
-            <option value="biology">Biology</option>
-            <option value="social-science">Social Science</option>
-            <option value="economics">Economics</option>
-            <option value="english">English</option>
+            {ALL_CBSE_SUBJECT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
           </select>
         </div>
       </div>

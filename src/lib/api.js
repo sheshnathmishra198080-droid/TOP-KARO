@@ -63,6 +63,32 @@ export const REVISION_CATEGORY_LABELS = {
   last_minute_tip: 'Last-Minute Exam Tips',
 };
 
+export const ALL_CBSE_SUBJECT_OPTIONS = [
+  { value: 'mathematics', label: 'Mathematics' },
+  { value: 'science', label: 'Science' },
+  { value: 'physics', label: 'Physics' },
+  { value: 'chemistry', label: 'Chemistry' },
+  { value: 'biology', label: 'Biology' },
+  { value: 'social-science', label: 'Social Science' },
+  { value: 'evs', label: 'Environmental Studies (EVS)' },
+  { value: 'english', label: 'English' },
+  { value: 'english-core', label: 'English Core' },
+  { value: 'hindi', label: 'Hindi' },
+  { value: 'sanskrit', label: 'Sanskrit' },
+  { value: 'accountancy', label: 'Accountancy' },
+  { value: 'business-studies', label: 'Business Studies' },
+  { value: 'economics', label: 'Economics' },
+  { value: 'computer-science', label: 'Computer Science' },
+  { value: 'informatics-practices', label: 'Informatics Practices' },
+  { value: 'information-technology', label: 'Information Technology (402)' },
+  { value: 'computer-studies', label: 'Computer Studies' },
+  { value: 'history', label: 'History' },
+  { value: 'geography', label: 'Geography' },
+  { value: 'political-science', label: 'Political Science' },
+  { value: 'psychology', label: 'Psychology' },
+  { value: 'sociology', label: 'Sociology' },
+];
+
 export function formatDuration(seconds) {
   const s = Math.max(0, Number(seconds) || 0);
   const mins = Math.floor(s / 60);

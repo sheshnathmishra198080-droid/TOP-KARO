@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, ClipboardCheck, Clock, HelpCircle } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { ArrowRight, ClipboardCheck, Clock, HelpCircle, Search } from 'lucide-react';
+import { ALL_CBSE_SUBJECT_OPTIONS, apiFetch } from '../lib/api';
+
+const PAGE_SIZE = 24;
 
 export default function QuizzesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [classNumber, setClassNumber] = useState(searchParams.get('classNumber') || '');
   const [subjectSlug, setSubjectSlug] = useState(searchParams.get('subjectSlug') || '');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [quizzes, setQuizzes] = useState([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,14 +20,16 @@ export default function QuizzesPage() {
 
   useEffect(() => {
     setLoading(true);
+    setVisibleCount(PAGE_SIZE);
     const qs = new URLSearchParams();
     if (classNumber) qs.set('classNumber', classNumber);
     if (subjectSlug) qs.set('subjectSlug', subjectSlug);
+    if (searchQuery.trim()) qs.set('q', searchQuery.trim());
 
     apiFetch(`/api/quizzes?${qs.toString()}`)
       .then((res) => setQuizzes(res.quizzes || []))
       .finally(() => setLoading(false));
-  }, [classNumber, subjectSlug]);
+  }, [classNumber, subjectSlug, searchQuery]);
 
   function updateFilter(key, val) {
     const next = new URLSearchParams(searchParams);
@@ -31,6 +37,8 @@ export default function QuizzesPage() {
     else next.delete(key);
     setSearchParams(next);
   }
+
+  const displayedQuizzes = quizzes.slice(0, visibleCount);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -40,11 +48,11 @@ export default function QuizzesPage() {
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold">Interactive Chapter-Wise Quizzes</h1>
         <p className="text-slate-200 text-sm sm:text-base max-w-2xl">
-          Practice with instant explanations or test yourself in timed Exam Simulation Mode across MCQs, True/False, Fill in the Blanks, One-Word, Match the Following, and Numericals.
+          Practice with instant explanations or test yourself in timed Exam Simulation Mode across every single chapter of CBSE Classes 1–12 (MCQs, True/False, Fill in the Blanks, One-Word, Match the Following &amp; Numericals).
         </p>
       </div>
 
-      <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Filter by Class</label>
           <select
@@ -55,7 +63,7 @@ export default function QuizzesPage() {
             }}
             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-sm font-semibold"
           >
-            <option value="">All Classes</option>
+            <option value="">All Classes (1–12)</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>Class {n}</option>
             ))}
@@ -73,17 +81,35 @@ export default function QuizzesPage() {
             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-sm font-semibold"
           >
             <option value="">All Subjects</option>
-            <option value="science">Science</option>
-            <option value="mathematics">Mathematics</option>
-            <option value="physics">Physics</option>
-            <option value="chemistry">Chemistry</option>
-            <option value="biology">Biology</option>
-            <option value="social-science">Social Science</option>
-            <option value="economics">Economics</option>
-            <option value="evs">Environmental Studies (EVS)</option>
+            {ALL_CBSE_SUBJECT_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
           </select>
         </div>
+
+        <div>
+          <label className="block text-xs font-bold uppercase text-slate-500 mb-1.5">Search Chapter</label>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                updateFilter('q', e.target.value);
+              }}
+              placeholder="e.g. Electricity, Optics, Integrals..."
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 pl-9 pr-3 py-2.5 text-sm"
+            />
+          </div>
+        </div>
       </div>
+
+      {!loading && quizzes.length > 0 && (
+        <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          Showing {displayedQuizzes.length} of {quizzes.length} available chapter quizzes
+        </div>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -96,8 +122,9 @@ export default function QuizzesPage() {
           No quizzes found for this filter. Try selecting All Classes or All Subjects.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {quizzes.map((q) => (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {displayedQuizzes.map((q) => (
             <div
               key={q.id}
               className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 card-hover flex flex-col justify-between gap-4"
@@ -131,6 +158,18 @@ export default function QuizzesPage() {
               </div>
             </div>
           ))}
+        </div>
+          {visibleCount < quizzes.length && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className="px-6 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 dark:bg-navy-800 dark:hover:bg-navy-700 text-white text-sm font-bold transition-colors"
+              >
+                Load More Quizzes ({quizzes.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
