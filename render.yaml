@@ -3,8 +3,8 @@ services:
     name: top-karo
     runtime: node
     plan: free
-    buildCommand: pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm start
+    buildCommand: npm exec --yes -- pnpm@12.22.0 install --frozen-lockfile && npm exec --yes -- pnpm@12.22.0 build
+    startCommand: node server/index.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
