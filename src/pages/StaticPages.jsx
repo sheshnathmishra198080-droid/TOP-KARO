@@ -9,7 +9,7 @@ export function AboutPage() {
       <h1 className="text-3xl font-extrabold text-navy-900 dark:text-white">About TOP KARO</h1>
       <div className="rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 space-y-4 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
         <p>
-          <strong>TOP KARO</strong> — <em>“Study Smart. Score More.”</em> — is a comprehensive CBSE educational platform built for students across <strong>Classes 1 to 12</strong>.
+          <strong>TOP KARO</strong> — <em>“Study Smart. Score More.”</em> (<strong>By MODI 👑</strong>) — is a comprehensive CBSE educational platform built for students across <strong>Classes 1 to 12</strong>.
         </p>
         <p>
           Our mission is to organize chapter-wise NCERT references, step-by-step solutions, concise Quick Revision sheets, 1-mark/2-mark/3-mark exam preparation, sample papers, and interactive quizzes inside one fast, distraction-free platform.

@@ -61,7 +61,7 @@ export default function HomePage() {
           <div className="lg:col-span-8 space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-sky-200">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              CBSE Classes 1–12 Complete Academic Platform · Study Smart. Score More.
+              CBSE Classes 1–12 Complete Academic Platform · Study Smart. Score More. · <span className="text-amber-300 font-bold">By MODI 👑</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight leading-[1.12]">
