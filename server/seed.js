@@ -5,7 +5,7 @@ import { FLAGSHIP_CHAPTERS, SAMPLE_PAPERS_DATA } from './seedFlagship.js';
 import { BOARD_CHAPTER_DATA } from './seedBoardChapters.js';
 import { buildChapterBundle } from './seedChapterContent.js';
 
-const CURRICULUM_VERSION = '2026-27-full-v2';
+const CURRICULUM_VERSION = '2026-27-ncf-v3';
 
 function slugify(str) {
   return String(str)
@@ -76,8 +76,8 @@ export function ensureSeeded(force = false) {
       'INSERT INTO announcements (title, content, category, is_active) VALUES (?, ?, ?, 1)'
     );
     insertAnnouncement.run(
-      'CBSE 2026-27 Full Syllabus & Board 2027 Curriculum Live (1,045 Chapters)',
-      'Every CBSE class from Class 1 to 12 now includes all subjects and every single rationalised 2026-27 / NCF-SE chapter with 8 PDFs, step-by-step solutions, Quick Revision & interactive quizzes.',
+      'CBSE 2026-27 Latest NCERT Curriculum Live (1,058 Chapters)',
+      'Updated with newly released Class 9 NCF-SE textbooks (Ganita Manjari, Exploration, Understanding Society, Kaveri & Ganga) and full Class 1–12 chapters, PDFs, solutions & quizzes.',
       'Curriculum'
     );
     insertAnnouncement.run(

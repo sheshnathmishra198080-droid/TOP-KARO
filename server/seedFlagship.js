@@ -1245,7 +1245,7 @@ export const FLAGSHIP_CHAPTERS = [
   {
     classNumber: 9,
     subjectSlug: 'science',
-    chapterTitle: 'Motion',
+    chapterTitle: 'Describing Motion Around Us',
     isPopular: 1,
     summary:
       'Covers reference point, distance vs displacement, uniform and non-uniform motion, speed vs velocity, acceleration, distance-time & velocity-time graphs, the three equations of uniformly accelerated motion (v = u + at, s = ut + ½at², v² − u² = 2as), and uniform circular motion.',
@@ -1323,7 +1323,7 @@ export const FLAGSHIP_CHAPTERS = [
       { category: 'formula', prompt: 'km/h to m/s conversion', answer: 'Multiply by 5/18 (e.g., 36 km/h = 10 m/s, 72 km/h = 20 m/s).' },
       { category: 'short_2_mark', prompt: 'Why is uniform circular motion called accelerated motion?', answer: 'Even though speed is constant, direction of velocity changes continuously at every point, producing centripetal acceleration.' },
     ],
-    quizTitle: 'Class 9 Science Ch 7: Motion Quiz',
+    quizTitle: 'Class 9 Exploration Ch 4: Describing Motion Around Us Quiz',
     quizQuestions: [
       { type: 'mcq', difficulty: 'easy', question: 'Slope of a distance-time graph gives:', options: ['Acceleration', 'Displacement', 'Speed', 'Force'], answer: 'Speed', explanation: 'Slope = Δd / Δt = Speed.' },
       { type: 'mcq', difficulty: 'easy', question: 'Convert 54 km/h into m/s:', options: ['10 m/s', '15 m/s', '20 m/s', '25 m/s'], answer: '15 m/s', explanation: '54 × (5/18) = 15 m/s.' },
@@ -1915,14 +1915,14 @@ export const SAMPLE_PAPERS_DATA = [
     subjectSlug: 'science',
     academic_year: '2026-27',
     paper_type: 'practice_paper',
-    title: 'Class 9 Science Annual Examination Practice Paper (2026-27)',
-    description: '80-Mark Class 9 full-syllabus annual practice set covering Matter, Cells, Tissues, Motion, Laws of Motion, Gravitation & Sound.',
+    title: 'Class 9 Science (Exploration) Annual Practice Paper (2026-27)',
+    description: '80-Mark NCF-SE 2026-27 Class 9 Exploration practice paper covering Cell, Tissues, Motion, Mixtures, Forces, Work & Energy, Atomic Foundations & Sound Waves.',
     source_attribution: 'TOP KARO Annual Exam Practice Paper (Unofficial)',
     is_official: 0,
     is_generated_pdf: 1,
     questions: [
-      { section: 'Physics, Chemistry & Biology Highlights', questions: [
-        { no: 1, marks: 3, question: 'State Archimedes’ Principle and give two applications in daily life.', hint_or_answer: 'Upthrust equals weight of displaced fluid; used in ships/submarines, lactometers, hydrometers.' },
+      { section: 'NCF-SE Exploration Highlights', questions: [
+        { no: 1, marks: 3, question: 'Explain the role of mitochondria and plastids in eukaryotic cells (Cell: The Building Block of Life).', hint_or_answer: 'Mitochondria synthesize ATP; plastids (chloroplasts) perform photosynthesis in plant cells.' },
       ]},
     ],
   },
