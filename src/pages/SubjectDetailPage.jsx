@@ -187,7 +187,7 @@ export default function SubjectDetailPage() {
                   </span>
                   <h3 className="font-bold text-sm text-navy-900 dark:text-white mt-1">{sp.title}</h3>
                 </div>
-                {sp.external_url && !sp.is_generated_pdf ? (
+                {sp.external_url && /^https?:\/\//i.test(sp.external_url) && !sp.is_generated_pdf ? (
                   <a
                     href={sp.external_url}
                     target="_blank"

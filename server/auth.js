@@ -34,6 +34,7 @@ export function signToken(user) {
       email: user.email,
       name: user.name,
       role: user.role,
+      tv: user.token_version ?? 0,
     },
     JWT_SECRET,
     { expiresIn: '7d' }
@@ -42,20 +43,17 @@ export function signToken(user) {
 
 export function extractUserFromReq(req) {
   const header = req.headers.authorization || '';
-  const queryToken = req.query?.token;
-  let token = '';
-  if (header.startsWith('Bearer ')) {
-    token = header.slice(7).trim();
-  } else if (typeof queryToken === 'string' && queryToken) {
-    token = queryToken;
-  }
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
   if (!token) return null;
   try {
     const payload = jwt.verify(token, JWT_SECRET);
     const user = db
-      .prepare('SELECT id, name, email, role, preferred_class, created_at FROM users WHERE id = ?')
+      .prepare('SELECT id, name, email, role, preferred_class, token_version, consent_accepted_at, is_minor_account, guardian_email, created_at FROM users WHERE id = ?')
       .get(payload.id);
-    return user || null;
+    if (!user) return null;
+    if ((payload.tv ?? 0) !== (user.token_version ?? 0)) return null;
+    return user;
   } catch {
     return null;
   }

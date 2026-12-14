@@ -367,7 +367,158 @@ export function initSchema() {
     CREATE INDEX IF NOT EXISTS idx_chapter_progress_profile ON chapter_progress(profile_id);
     CREATE INDEX IF NOT EXISTS idx_planner_tasks_plan ON planner_tasks(plan_id, task_date);
     CREATE INDEX IF NOT EXISTS idx_revision_schedule_profile ON revision_schedule(profile_id, scheduled_date);
+
+    -- Practicals, Labs, Projects & Internal Assessment Catalog
+    CREATE TABLE IF NOT EXISTS practicals_catalog (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      class_number INTEGER NOT NULL,
+      subject_slug TEXT NOT NULL,
+      subject_name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'science_practical',
+      title TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT '',
+      learning_outcomes TEXT NOT NULL DEFAULT '',
+      materials_json TEXT NOT NULL DEFAULT '[]',
+      safety_level TEXT NOT NULL DEFAULT 'supervised_lab',
+      safety_note TEXT NOT NULL DEFAULT 'Perform all laboratory experiments only under teacher/school supervision with proper protective equipment.',
+      procedure_json TEXT NOT NULL DEFAULT '[]',
+      observations_format TEXT NOT NULL DEFAULT '',
+      analysis_conclusion TEXT NOT NULL DEFAULT '',
+      assessment_rubric TEXT NOT NULL DEFAULT '',
+      viva_questions_json TEXT NOT NULL DEFAULT '[]',
+      is_official_cbse INTEGER NOT NULL DEFAULT 1,
+      source_attribution TEXT NOT NULL DEFAULT 'CBSE Curriculum Practical Guidelines (cbseacademic.nic.in)',
+      source_url TEXT NOT NULL DEFAULT 'https://cbseacademic.nic.in',
+      verification_status TEXT NOT NULL DEFAULT 'VERIFIED AGAINST OFFICIAL SOURCE',
+      last_checked TEXT NOT NULL DEFAULT (date('now')),
+      academic_session TEXT NOT NULL DEFAULT '2026-27'
+    );
+
+    -- Academic Organizer (Homework, Assignments, Projects, Practicals)
+    CREATE TABLE IF NOT EXISTS student_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      guest_key TEXT NOT NULL DEFAULT '',
+      class_number INTEGER NOT NULL DEFAULT 10,
+      subject_name TEXT NOT NULL,
+      chapter_title TEXT NOT NULL DEFAULT '',
+      task_category TEXT NOT NULL DEFAULT 'homework',
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      due_date TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Mistake Notebook & Adaptive Weakness Recovery
+    CREATE TABLE IF NOT EXISTS mistake_notebook (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      guest_key TEXT NOT NULL DEFAULT '',
+      class_number INTEGER NOT NULL DEFAULT 10,
+      subject_name TEXT NOT NULL DEFAULT '',
+      chapter_id INTEGER REFERENCES chapters(id) ON DELETE SET NULL,
+      chapter_title TEXT NOT NULL DEFAULT '',
+      question_id INTEGER,
+      question_text TEXT NOT NULL,
+      user_answer TEXT NOT NULL DEFAULT '',
+      correct_answer TEXT NOT NULL DEFAULT '',
+      misconception_note TEXT NOT NULL DEFAULT '',
+      mastery_status TEXT NOT NULL DEFAULT 'needs_review',
+      retested_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Voluntary Holistic Development Goals & Reflections
+    CREATE TABLE IF NOT EXISTS holistic_goals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      guest_key TEXT NOT NULL DEFAULT '',
+      domain TEXT NOT NULL,
+      goal_title TEXT NOT NULL,
+      frequency TEXT NOT NULL DEFAULT 'weekly',
+      reflection_note TEXT NOT NULL DEFAULT '',
+      progress_percent INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Personal Notes, Custom Flashcard Decks & Mind-Maps
+    CREATE TABLE IF NOT EXISTS student_study_assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      guest_key TEXT NOT NULL DEFAULT '',
+      asset_type TEXT NOT NULL DEFAULT 'note',
+      subject_name TEXT NOT NULL DEFAULT 'General',
+      chapter_id INTEGER REFERENCES chapters(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      content_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Content Verification & Audit Governance Logs
+    CREATE TABLE IF NOT EXISTS content_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      entity_type TEXT NOT NULL,
+      entity_id INTEGER NOT NULL,
+      action TEXT NOT NULL,
+      previous_status TEXT NOT NULL DEFAULT '',
+      new_status TEXT NOT NULL DEFAULT '',
+      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_assignments_user ON student_assignments(user_id, guest_key);
+    CREATE INDEX IF NOT EXISTS idx_mistakes_user ON mistake_notebook(user_id, guest_key);
+    CREATE INDEX IF NOT EXISTS idx_holistic_user ON holistic_goals(user_id, guest_key);
+    CREATE INDEX IF NOT EXISTS idx_assets_user ON student_study_assets(user_id, guest_key);
+    CREATE INDEX IF NOT EXISTS idx_practicals_cls ON practicals_catalog(class_number, subject_slug);
   `);
+
+  // Safe idempotent column migrations for existing databases
+  const ensureCol = (table, col, ddl) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!cols.includes(col)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${ddl}`);
+    }
+  };
+
+  ensureCol('users', 'token_version', 'INTEGER NOT NULL DEFAULT 0');
+  ensureCol('users', 'consent_accepted_at', "TEXT NOT NULL DEFAULT ''");
+  ensureCol('users', 'is_minor_account', 'INTEGER NOT NULL DEFAULT 1');
+  ensureCol('users', 'guardian_email', "TEXT NOT NULL DEFAULT ''");
+
+  ensureCol('chapters', 'explanation_levels_json', "TEXT NOT NULL DEFAULT '{}'");
+  ensureCol('chapters', 'verification_status', "TEXT NOT NULL DEFAULT 'VERIFICATION PENDING'");
+  ensureCol('chapters', 'source_url', "TEXT NOT NULL DEFAULT 'https://ncert.nic.in/textbook.php'");
+  ensureCol('chapters', 'last_checked', "TEXT NOT NULL DEFAULT '2026-12-14'");
+  ensureCol('chapters', 'version', "TEXT NOT NULL DEFAULT '2026-27.1'");
+  ensureCol('chapters', 'reviewer_note', "TEXT NOT NULL DEFAULT ''");
+  ensureCol('chapters', 'academic_session', "TEXT NOT NULL DEFAULT '2026-27'");
+
+  ensureCol('study_materials', 'source_url', "TEXT NOT NULL DEFAULT ''");
+  ensureCol('study_materials', 'last_checked', "TEXT NOT NULL DEFAULT '2026-12-14'");
+  ensureCol('study_materials', 'version', "TEXT NOT NULL DEFAULT '2026-27.1'");
+  ensureCol('study_materials', 'reviewer_note', "TEXT NOT NULL DEFAULT ''");
+
+  ensureCol('sample_papers', 'verification_status', "TEXT NOT NULL DEFAULT 'VERIFICATION PENDING'");
+  ensureCol('sample_papers', 'last_checked', "TEXT NOT NULL DEFAULT '2026-12-14'");
+
+  ensureCol('study_profiles', 'math_level', "TEXT NOT NULL DEFAULT 'standard'");
+  ensureCol('study_profiles', 'hindi_course', "TEXT NOT NULL DEFAULT 'A'");
+  ensureCol('study_profiles', 'explanation_level', "TEXT NOT NULL DEFAULT 'standard'");
+  ensureCol('study_profiles', 'teaching_order', "TEXT NOT NULL DEFAULT 'step-by-step'");
+  ensureCol('study_profiles', 'example_preference', "TEXT NOT NULL DEFAULT 'examples-first'");
+  ensureCol('study_profiles', 'target_score', 'INTEGER NOT NULL DEFAULT 95');
+  ensureCol('study_profiles', 'holistic_goals_json', "TEXT NOT NULL DEFAULT '[]'");
+  ensureCol('study_profiles', 'career_interests_json', "TEXT NOT NULL DEFAULT '[]'");
+  ensureCol('study_profiles', 'accessibility_json', "TEXT NOT NULL DEFAULT '{}'");
+  ensureCol('study_profiles', 'reminder_frequency', "TEXT NOT NULL DEFAULT 'daily'");
 }
 
 export function safeJsonParse(str, fallback = []) {

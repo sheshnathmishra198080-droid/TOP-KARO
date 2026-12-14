@@ -62,6 +62,12 @@ export default function SearchBar({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => suggestions.length > 0 && setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+          }}
+          role="combobox"
+          aria-expanded={open && suggestions.length > 0}
+          aria-controls="topkaro-search-suggestions"
           placeholder={placeholder}
           aria-label="Search CBSE study materials"
           className={`w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-electric-500 shadow-sm ${
@@ -80,7 +86,11 @@ export default function SearchBar({
       </form>
 
       {open && suggestions.length > 0 && (
-        <div className="absolute left-0 right-0 mt-2 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 overflow-hidden">
+        <div
+          id="topkaro-search-suggestions"
+          role="listbox"
+          className="absolute left-0 right-0 mt-2 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-700 shadow-xl z-50 overflow-hidden"
+        >
           <div className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800">
             Suggested Chapters
           </div>

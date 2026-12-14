@@ -31,7 +31,8 @@ function findProfileForReq(req) {
     if (byUser) return byUser;
   }
   if (guestKey) {
-    return db.prepare('SELECT * FROM study_profiles WHERE guest_key = ? LIMIT 1').get(guestKey);
+    // Prevent unauthenticated guest keys from accessing claimed user accounts
+    return db.prepare('SELECT * FROM study_profiles WHERE guest_key = ? AND user_id IS NULL LIMIT 1').get(guestKey);
   }
   return null;
 }
@@ -203,10 +204,37 @@ router.post('/claim-guest', requireAuth, (req, res) => {
   const existingUserProfile = db.prepare('SELECT id FROM study_profiles WHERE user_id = ?').get(req.user.id);
   if (existingUserProfile) return res.json({ claimed: false, reason: 'User already has a saved study profile' });
 
+  const rotatedKey = `claimed-${crypto.randomUUID()}`;
   const info = db
-    .prepare("UPDATE study_profiles SET user_id = ?, updated_at = datetime('now') WHERE guest_key = ? AND user_id IS NULL")
-    .run(req.user.id, guestKey);
+    .prepare("UPDATE study_profiles SET user_id = ?, guest_key = ?, updated_at = datetime('now') WHERE guest_key = ? AND user_id IS NULL")
+    .run(req.user.id, rotatedKey, guestKey);
+  if (info.changes > 0) {
+    db.prepare('UPDATE student_assignments SET user_id = ?, guest_key = ? WHERE guest_key = ? AND user_id IS NULL').run(req.user.id, '', guestKey);
+    db.prepare('UPDATE mistake_notebook SET user_id = ?, guest_key = ? WHERE guest_key = ? AND user_id IS NULL').run(req.user.id, '', guestKey);
+    db.prepare('UPDATE holistic_goals SET user_id = ?, guest_key = ? WHERE guest_key = ? AND user_id IS NULL').run(req.user.id, '', guestKey);
+    db.prepare('UPDATE student_study_assets SET user_id = ?, guest_key = ? WHERE guest_key = ? AND user_id IS NULL').run(req.user.id, '', guestKey);
+  }
   res.json({ claimed: info.changes > 0 });
+});
+
+router.delete('/guest', (req, res) => {
+  const guestKey = getGuestKey(req);
+  if (!guestKey || guestKey.length < 6) {
+    return res.status(400).json({ error: 'Valid guest workspace key required.' });
+  }
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM study_profiles WHERE guest_key = ? AND user_id IS NULL').run(guestKey);
+    db.prepare('DELETE FROM student_assignments WHERE guest_key = ? AND user_id IS NULL').run(guestKey);
+    db.prepare('DELETE FROM mistake_notebook WHERE guest_key = ? AND user_id IS NULL').run(guestKey);
+    db.prepare('DELETE FROM holistic_goals WHERE guest_key = ? AND user_id IS NULL').run(guestKey);
+    db.prepare('DELETE FROM student_study_assets WHERE guest_key = ? AND user_id IS NULL').run(guestKey);
+    db.exec('COMMIT');
+    res.json({ ok: true, message: 'All local guest workspace data has been cleared from the server.' });
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 });
 
 function persistPlanForProfile(profile, chapterRows, quizAttempts, titlePrefix = 'Personalized Study Plan') {
@@ -297,47 +325,66 @@ router.post('/generate', (req, res) => {
   const guestKey = getGuestKey(req) || bodyGuestKey || crypto.randomUUID();
   let existing = findProfileForReq(req);
   if (!existing && guestKey) {
-    existing = db.prepare('SELECT * FROM study_profiles WHERE guest_key = ?').get(guestKey);
+    existing = db.prepare('SELECT * FROM study_profiles WHERE guest_key = ? AND user_id IS NULL').get(guestKey);
   }
 
   const difficultChapters = chapterStatuses.filter((c) => c.difficulty === 'hard').map((c) => c.chapter_title);
+  const clampInt = (v, def, min, max) => {
+    const n = Number(v);
+    return v !== undefined && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : def;
+  };
+  const clampFloat = (v, def, min, max) => {
+    const n = Number(v);
+    return v !== undefined && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+  };
 
   const fields = {
-    class_number: Math.min(12, Math.max(1, Number(profileInput.class_number) || 10)),
-    board: String(profileInput.board || 'CBSE'),
-    academic_session: String(profileInput.academic_session || '2026-27'),
-    medium: String(profileInput.medium || 'English'),
-    exam_type: String(profileInput.exam_type || 'Board Examination'),
-    target_exam_date: String(profileInput.target_exam_date),
+    class_number: clampInt(profileInput.class_number, 10, 1, 12),
+    board: String(profileInput.board || 'CBSE').slice(0, 40),
+    academic_session: String(profileInput.academic_session || '2026-27').slice(0, 20),
+    medium: String(profileInput.medium || 'English').slice(0, 30),
+    exam_type: String(profileInput.exam_type || 'Board Examination').slice(0, 80),
+    target_exam_date: String(profileInput.target_exam_date).slice(0, 20),
     upcoming_tests_json: JSON.stringify(profileInput.upcoming_tests || []),
     selected_subjects_json: JSON.stringify(selectedSubjects),
-    subject_combinations_note: String(profileInput.subject_combinations_note || ''),
+    subject_combinations_note: String(profileInput.subject_combinations_note || '').slice(0, 400),
     strong_subjects_json: JSON.stringify(profileInput.strong_subjects || []),
     weak_subjects_json: JSON.stringify(profileInput.weak_subjects || []),
     difficult_chapters_json: JSON.stringify(difficultChapters),
-    previous_performance_note: String(profileInput.previous_performance_note || ''),
+    previous_performance_note: String(profileInput.previous_performance_note || '').slice(0, 400),
     revision_level: String(profileInput.revision_level || 'partial'),
-    wake_time: String(profileInput.wake_time || '06:00'),
-    sleep_time: String(profileInput.sleep_time || '22:30'),
-    school_start: String(profileInput.school_start || '08:00'),
-    school_end: String(profileInput.school_end || '14:00'),
-    travel_minutes: Math.max(0, Number(profileInput.travel_minutes) || 0),
+    wake_time: String(profileInput.wake_time || '06:00').slice(0, 10),
+    sleep_time: String(profileInput.sleep_time || '22:30').slice(0, 10),
+    school_start: String(profileInput.school_start || '08:00').slice(0, 10),
+    school_end: String(profileInput.school_end || '14:00').slice(0, 10),
+    travel_minutes: clampInt(profileInput.travel_minutes, 0, 0, 240),
     coaching_slots_json: JSON.stringify(profileInput.coaching_slots || []),
-    homework_minutes: Math.max(0, Number(profileInput.homework_minutes) || 45),
-    meal_break_minutes: Math.max(20, Number(profileInput.meal_break_minutes) || 50),
-    weekend_extra_hours: Math.max(0, Number(profileInput.weekend_extra_hours) || 2),
+    homework_minutes: clampInt(profileInput.homework_minutes, 45, 0, 360),
+    meal_break_minutes: clampInt(profileInput.meal_break_minutes, 50, 20, 180),
+    weekend_extra_hours: clampFloat(profileInput.weekend_extra_hours, 2, 0, 10),
     other_commitments_json: JSON.stringify(profileInput.other_commitments || []),
     preferred_time: String(profileInput.preferred_time || 'evening'),
-    session_length_minutes: Math.max(20, Math.min(90, Number(profileInput.session_length_minutes) || 45)),
+    session_length_minutes: clampInt(profileInput.session_length_minutes, 45, 20, 90),
     learning_style: String(profileInput.learning_style || 'practice'),
     needs_more_revision: profileInput.needs_more_revision ? 1 : 0,
     struggles_concentration: profileInput.struggles_concentration ? 1 : 0,
     needs_basics_help: profileInput.needs_basics_help ? 1 : 0,
     subject_rotation: String(profileInput.subject_rotation || 'rotate'),
     target_granularity: String(profileInput.target_granularity || 'daily'),
-    custom_requirements: String(profileInput.custom_requirements || ''),
+    custom_requirements: String(profileInput.custom_requirements || '').slice(0, 1000),
     resources_json: JSON.stringify(profileInput.resources || ['NCERT textbooks']),
     followup_answers_json: JSON.stringify(profileInput.followup_answers || {}),
+    math_level: profileInput.math_level === 'basic' ? 'basic' : 'standard',
+    hindi_course: profileInput.hindi_course === 'B' ? 'B' : 'A',
+    explanation_level: ['beginner', 'standard', 'detailed', 'advanced'].includes(profileInput.explanation_level)
+      ? profileInput.explanation_level
+      : 'standard',
+    teaching_order: profileInput.teaching_order === 'overview-first' ? 'overview-first' : 'step-by-step',
+    example_preference: profileInput.example_preference === 'theory-first' ? 'theory-first' : 'examples-first',
+    target_score: clampInt(profileInput.target_score, 95, 50, 100),
+    reminder_frequency: ['daily', 'every_2_days', 'weekly'].includes(profileInput.reminder_frequency)
+      ? profileInput.reminder_frequency
+      : 'daily',
   };
 
   let profileId;
@@ -356,6 +403,8 @@ router.post('/generate', (req, res) => {
           other_commitments_json = ?, preferred_time = ?, session_length_minutes = ?, learning_style = ?,
           needs_more_revision = ?, struggles_concentration = ?, needs_basics_help = ?, subject_rotation = ?,
           target_granularity = ?, custom_requirements = ?, resources_json = ?, followup_answers_json = ?,
+          math_level = ?, hindi_course = ?, explanation_level = ?, teaching_order = ?, example_preference = ?,
+          target_score = ?, reminder_frequency = ?,
           updated_at = datetime('now')
         WHERE id = ?`
       ).run(
@@ -395,6 +444,13 @@ router.post('/generate', (req, res) => {
         fields.custom_requirements,
         fields.resources_json,
         fields.followup_answers_json,
+        fields.math_level,
+        fields.hindi_course,
+        fields.explanation_level,
+        fields.teaching_order,
+        fields.example_preference,
+        fields.target_score,
+        fields.reminder_frequency,
         profileId
       );
     } else {
@@ -408,8 +464,9 @@ router.post('/generate', (req, res) => {
             homework_minutes, meal_break_minutes, weekend_extra_hours, other_commitments_json,
             preferred_time, session_length_minutes, learning_style, needs_more_revision,
             struggles_concentration, needs_basics_help, subject_rotation, target_granularity,
-            custom_requirements, resources_json, followup_answers_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            custom_requirements, resources_json, followup_answers_json,
+            math_level, hindi_course, explanation_level, teaching_order, example_preference, target_score, reminder_frequency
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           req.user?.id || null,
@@ -448,7 +505,14 @@ router.post('/generate', (req, res) => {
           fields.target_granularity,
           fields.custom_requirements,
           fields.resources_json,
-          fields.followup_answers_json
+          fields.followup_answers_json,
+          fields.math_level,
+          fields.hindi_course,
+          fields.explanation_level,
+          fields.teaching_order,
+          fields.example_preference,
+          fields.target_score,
+          fields.reminder_frequency
         );
       profileId = Number(ins.lastInsertRowid);
     }
@@ -523,19 +587,36 @@ router.patch('/profile', (req, res) => {
   if (!profile) return res.status(404).json({ error: 'No study profile found. Complete onboarding first.' });
 
   const updates = req.body || {};
+  const clampInt = (v, def, min, max) => {
+    const n = Number(v);
+    return v !== undefined && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : def;
+  };
+  const clampFloat = (v, def, min, max) => {
+    const n = Number(v);
+    return v !== undefined && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+  };
+
   const nextWake = updates.wake_time || profile.wake_time;
   const nextSleep = updates.sleep_time || profile.sleep_time;
   const nextSchoolStart = updates.school_start !== undefined ? updates.school_start : profile.school_start;
   const nextSchoolEnd = updates.school_end !== undefined ? updates.school_end : profile.school_end;
-  const nextTravel = updates.travel_minutes !== undefined ? Number(updates.travel_minutes) : profile.travel_minutes;
-  const nextHw = updates.homework_minutes !== undefined ? Number(updates.homework_minutes) : profile.homework_minutes;
-  const nextWeekend = updates.weekend_extra_hours !== undefined ? Number(updates.weekend_extra_hours) : profile.weekend_extra_hours;
+  const nextTravel = clampInt(updates.travel_minutes, profile.travel_minutes, 0, 240);
+  const nextHw = clampInt(updates.homework_minutes, profile.homework_minutes, 0, 360);
+  const nextWeekend = clampFloat(updates.weekend_extra_hours, profile.weekend_extra_hours, 0, 10);
   const nextExamDate = updates.target_exam_date || profile.target_exam_date;
   const nextPrefTime = updates.preferred_time || profile.preferred_time;
-  const nextSessionLen = updates.session_length_minutes !== undefined ? Number(updates.session_length_minutes) : profile.session_length_minutes;
+  const nextSessionLen = clampInt(updates.session_length_minutes, profile.session_length_minutes, 20, 90);
   const nextStyle = updates.learning_style || profile.learning_style;
   const nextRotation = updates.subject_rotation || profile.subject_rotation;
-  const nextCustomReq = updates.custom_requirements !== undefined ? updates.custom_requirements : profile.custom_requirements;
+  const nextCustomReq = updates.custom_requirements !== undefined ? String(updates.custom_requirements).slice(0, 1000) : profile.custom_requirements;
+  const nextMathLevel = updates.math_level === 'basic' || updates.math_level === 'standard' ? updates.math_level : profile.math_level || 'standard';
+  const nextHindiCourse = updates.hindi_course === 'A' || updates.hindi_course === 'B' ? updates.hindi_course : profile.hindi_course || 'A';
+  const nextExpLevel = ['beginner', 'standard', 'detailed', 'advanced'].includes(updates.explanation_level) ? updates.explanation_level : profile.explanation_level || 'standard';
+  const nextTeachOrder = updates.teaching_order === 'overview-first' || updates.teaching_order === 'step-by-step' ? updates.teaching_order : profile.teaching_order || 'step-by-step';
+  const nextExPref = updates.example_preference === 'theory-first' || updates.example_preference === 'examples-first' ? updates.example_preference : profile.example_preference || 'examples-first';
+  const nextTargetScore = clampInt(updates.target_score, profile.target_score || 95, 50, 100);
+  const nextReminderFreq = ['daily', 'every_2_days', 'weekly'].includes(updates.reminder_frequency) ? updates.reminder_frequency : profile.reminder_frequency || 'daily';
+
   const nextWeak = updates.weak_subjects ? JSON.stringify(updates.weak_subjects) : profile.weak_subjects_json;
   const nextStrong = updates.strong_subjects ? JSON.stringify(updates.strong_subjects) : profile.strong_subjects_json;
   const nextTests = updates.upcoming_tests ? JSON.stringify(updates.upcoming_tests) : profile.upcoming_tests_json;
@@ -547,6 +628,8 @@ router.patch('/profile', (req, res) => {
       wake_time = ?, sleep_time = ?, school_start = ?, school_end = ?, travel_minutes = ?,
       homework_minutes = ?, weekend_extra_hours = ?, target_exam_date = ?, preferred_time = ?,
       session_length_minutes = ?, learning_style = ?, subject_rotation = ?, custom_requirements = ?,
+      math_level = ?, hindi_course = ?, explanation_level = ?, teaching_order = ?, example_preference = ?,
+      target_score = ?, reminder_frequency = ?,
       weak_subjects_json = ?, strong_subjects_json = ?, upcoming_tests_json = ?,
       coaching_slots_json = ?, selected_subjects_json = ?, updated_at = datetime('now')
      WHERE id = ?`
@@ -564,6 +647,13 @@ router.patch('/profile', (req, res) => {
     nextStyle,
     nextRotation,
     nextCustomReq,
+    nextMathLevel,
+    nextHindiCourse,
+    nextExpLevel,
+    nextTeachOrder,
+    nextExPref,
+    nextTargetScore,
+    nextReminderFreq,
     nextWeak,
     nextStrong,
     nextTests,
@@ -627,25 +717,34 @@ router.post('/plans/:id/restore', (req, res) => {
 });
 
 router.get('/plans/:id/pdf', (req, res) => {
-  const plan = db.prepare('SELECT * FROM study_plans WHERE id = ?').get(req.params.id);
-  if (!plan) return res.status(404).json({ error: 'Study plan not found' });
-  const profile = db.prepare('SELECT * FROM study_profiles WHERE id = ?').get(plan.profile_id);
-  return streamStudyPlanPdf(profile, plan, res, 'full');
+  const requester = findProfileForReq(req);
+  if (!requester) return res.status(401).json({ error: 'Authentication or matching study profile required.' });
+  const plan = db.prepare('SELECT * FROM study_plans WHERE id = ? AND profile_id = ?').get(req.params.id, requester.id);
+  if (!plan) return res.status(404).json({ error: 'Study plan not found or unauthorized' });
+  return streamStudyPlanPdf(requester, plan, res, 'full');
 });
 
 router.get('/plans/:id/weekly-pdf', (req, res) => {
-  const plan = db.prepare('SELECT * FROM study_plans WHERE id = ?').get(req.params.id);
-  if (!plan) return res.status(404).json({ error: 'Study plan not found' });
-  const profile = db.prepare('SELECT * FROM study_profiles WHERE id = ?').get(plan.profile_id);
-  return streamStudyPlanPdf(profile, plan, res, 'weekly');
+  const requester = findProfileForReq(req);
+  if (!requester) return res.status(401).json({ error: 'Authentication or matching study profile required.' });
+  const plan = db.prepare('SELECT * FROM study_plans WHERE id = ? AND profile_id = ?').get(req.params.id, requester.id);
+  if (!plan) return res.status(404).json({ error: 'Study plan not found or unauthorized' });
+  return streamStudyPlanPdf(requester, plan, res, 'weekly');
 });
 
 router.get('/plans/:id/share', (req, res) => {
-  const plan = db.prepare('SELECT * FROM study_plans WHERE id = ?').get(req.params.id);
-  if (!plan) return res.status(404).json({ error: 'Study plan not found' });
-  const profile = db.prepare('SELECT class_number, board, academic_session, exam_type, target_exam_date FROM study_profiles WHERE id = ?').get(plan.profile_id);
+  const requester = findProfileForReq(req);
+  if (!requester) return res.status(401).json({ error: 'Authentication or matching study profile required.' });
+  const plan = db.prepare('SELECT * FROM study_plans WHERE id = ? AND profile_id = ?').get(req.params.id, requester.id);
+  if (!plan) return res.status(404).json({ error: 'Study plan not found or unauthorized' });
   res.json({
-    profile,
+    profile: {
+      class_number: requester.class_number,
+      board: requester.board,
+      academic_session: requester.academic_session,
+      exam_type: requester.exam_type,
+      target_exam_date: requester.target_exam_date,
+    },
     title: plan.title,
     version: plan.version,
     created_at: plan.created_at,
@@ -663,10 +762,12 @@ router.patch('/chapters/:progressId', (req, res) => {
   if (!cp) return res.status(404).json({ error: 'Chapter progress record not found' });
 
   const { status, difficulty, tasks, notes } = req.body || {};
-  const nextStatus = status || cp.status;
-  const nextDifficulty = difficulty || cp.difficulty;
-  const nextTasks = tasks ? JSON.stringify(tasks) : cp.tasks_json;
-  const nextNotes = notes !== undefined ? String(notes) : cp.notes;
+  const validStatuses = new Set(['not_started', 'learning', 'first_revision', 'practice_done', 'test_completed', 'fully_revised']);
+  const validDiffs = new Set(['easy', 'moderate', 'hard']);
+  const nextStatus = status && validStatuses.has(status) ? status : cp.status;
+  const nextDifficulty = difficulty && validDiffs.has(difficulty) ? difficulty : cp.difficulty;
+  const nextTasks = tasks && typeof tasks === 'object' ? JSON.stringify(tasks) : cp.tasks_json;
+  const nextNotes = notes !== undefined ? String(notes).slice(0, 2000) : cp.notes;
 
   // Spaced revision interval adjustment based on status & difficulty
   let nextInterval = cp.revision_interval_days || 2;
@@ -819,10 +920,14 @@ router.patch('/revisions/:revId', (req, res) => {
   if (!rev) return res.status(404).json({ error: 'Revision item not found' });
 
   const { status = 'done', confidence = 'good' } = req.body || {};
+  if (!['pending', 'done', 'skipped'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid revision status' });
+  }
+  const safeConfidence = ['hard', 'good', 'easy'].includes(confidence) ? confidence : 'good';
   db.prepare('UPDATE revision_schedule SET status = ? WHERE id = ?').run(status, rev.id);
 
   if (status === 'done') {
-    const nextInterval = confidence === 'hard' ? 2 : confidence === 'easy' ? 12 : 6;
+    const nextInterval = safeConfidence === 'hard' ? 2 : safeConfidence === 'easy' ? 12 : 6;
     const nextDate = addDaysISO(todayISO(), nextInterval);
     db.prepare(
       `INSERT INTO revision_schedule (profile_id, chapter_progress_id, subject_name, chapter_title, scheduled_date, focus_type, duration_minutes, priority_reason, status)
@@ -834,7 +939,7 @@ router.patch('/revisions/:revId', (req, res) => {
       rev.chapter_title,
       nextDate,
       rev.focus_type,
-      `Next spaced cycle (+${nextInterval}d after ${confidence} recall)`
+      `Next spaced cycle (+${nextInterval}d after ${safeConfidence} recall)`
     );
   }
 
@@ -891,7 +996,8 @@ router.post('/assistant', async (req, res) => {
   if (!profile) return res.status(404).json({ error: 'Please complete your study onboarding first so I can advise you personally.' });
 
   const { question } = req.body || {};
-  if (!question || !String(question).trim()) return res.status(400).json({ error: 'Please enter a question.' });
+  const cleanQ = String(question || '').trim().slice(0, 800);
+  if (!cleanQ) return res.status(400).json({ error: 'Please enter a question.' });
 
   const state = loadFullState(profile, req.user);
   const activePlanRow = db
@@ -904,10 +1010,10 @@ router.post('/assistant', async (req, res) => {
   db.prepare('INSERT INTO planner_messages (profile_id, role, message) VALUES (?, ?, ?)').run(
     profile.id,
     'user',
-    String(question).trim()
+    cleanQ
   );
 
-  const aiResult = await answerStudyAssistantQuery(question, {
+  const aiResult = await answerStudyAssistantQuery(cleanQ, {
     profile,
     plan: activePlanRow,
     chapters: state.chapterProgress,

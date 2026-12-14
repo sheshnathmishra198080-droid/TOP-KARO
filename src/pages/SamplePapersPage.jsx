@@ -11,6 +11,7 @@ export default function SamplePapersPage() {
   const [paperType, setPaperType] = useState('');
   const [papers, setPapers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     document.title = 'CBSE Sample Papers, Board Papers & Marking Schemes | TOP KARO';
@@ -18,6 +19,7 @@ export default function SamplePapersPage() {
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     const qs = new URLSearchParams();
     if (classNumber) qs.set('classNumber', classNumber);
     if (subjectSlug) qs.set('subjectSlug', subjectSlug);
@@ -26,6 +28,10 @@ export default function SamplePapersPage() {
 
     apiFetch(`/api/sample-papers?${qs.toString()}`)
       .then((res) => setPapers(res.papers || []))
+      .catch((err) => {
+        setPapers([]);
+        setError(err.message || 'Could not load sample papers.');
+      })
       .finally(() => setLoading(false));
   }, [classNumber, subjectSlug, academicYear, paperType]);
 
@@ -49,7 +55,7 @@ export default function SamplePapersPage() {
           className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-sm font-semibold"
         >
           <option value="">All Classes</option>
-          {[10, 12, 9, 11, 8].map((n) => (
+          {[12, 11, 10, 9, 8, 7, 6].map((n) => (
             <option key={n} value={n}>Class {n}</option>
           ))}
         </select>
@@ -88,7 +94,11 @@ export default function SamplePapersPage() {
         </select>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div role="alert" className="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-6 text-center text-sm font-semibold text-rose-700 dark:text-rose-200">
+          {error}
+        </div>
+      ) : loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-36 rounded-2xl bg-slate-200 dark:bg-navy-800 animate-pulse" />
@@ -101,7 +111,8 @@ export default function SamplePapersPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {papers.map((sp) => {
-            const isExternal = sp.external_url && !sp.is_generated_pdf && !sp.file_path;
+            const safeExtUrl = sp.external_url && /^https?:\/\//i.test(sp.external_url) ? sp.external_url : '';
+            const isExternal = safeExtUrl && !sp.is_generated_pdf && !sp.file_path;
             return (
               <div
                 key={sp.id}
@@ -122,13 +133,15 @@ export default function SamplePapersPage() {
                   </div>
                   <h2 className="text-lg font-bold text-navy-900 dark:text-white">{sp.title}</h2>
                   <p className="text-xs text-slate-600 dark:text-slate-400">{sp.description}</p>
-                  <div className="text-[11px] text-slate-500">Source: {sp.source_attribution}</div>
+                  <div className="text-[11px] text-slate-500">
+                    Source: {sp.source_attribution} {sp.verification_status ? `· ${sp.verification_status}` : ''}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   {isExternal ? (
                     <a
-                      href={sp.external_url}
+                      href={safeExtUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-navy-900 dark:bg-electric-600 text-white text-xs font-bold"

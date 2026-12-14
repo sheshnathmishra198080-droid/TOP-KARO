@@ -4,12 +4,87 @@
 
 function getSubjectStyle(subjectSlug) {
   const s = subjectSlug.toLowerCase();
-  if (s === 'mathematics') return 'math';
+  if (s === 'mathematics' || s === 'mathematics-basic') return 'math';
   if (['science', 'physics', 'chemistry', 'biology', 'evs'].includes(s)) return 'science';
   if (['social-science', 'history', 'geography', 'political-science', 'economics', 'psychology', 'sociology'].includes(s)) return 'humanities';
   if (['accountancy', 'business-studies'].includes(s)) return 'commerce';
-  if (['computer-science', 'informatics-practices', 'information-technology', 'computer-studies'].includes(s)) return 'computing';
+  if (['computer-science', 'informatics-practices', 'information-technology', 'computer-studies', 'artificial-intelligence'].includes(s)) return 'computing';
   return 'language';
+}
+
+export function buildExplanationLevels({
+  classNum,
+  subjName,
+  subjSlug,
+  textbookTitle,
+  chapterNum,
+  chapterTitle,
+  summary = '',
+  definitions = [],
+  formulas = [],
+}) {
+  const style = getSubjectStyle(subjSlug);
+  const firstDef = definitions[0]?.term ? `${definitions[0].term}: ${definitions[0].definition}` : `Core foundational principle of ${chapterTitle}.`;
+  const firstFormula = formulas[0]?.formula ? `${formulas[0].name}: ${formulas[0].formula}` : `Key rule & structured method from ${chapterTitle}.`;
+  const isBasicMath = subjSlug === 'mathematics-basic';
+
+  const realWorldByStyle = {
+    math: isBasicMath
+      ? 'Used directly in everyday budgeting, measurement, banking percentages, and clear foundational problem-solving (Code 241 Focus).'
+      : 'Applied directly in engineering geometry, financial modelling, coding algorithms, and spatial measurement.',
+    science: 'Observed directly in household phenomena, healthcare, renewable energy, environmental conservation, and laboratory experiments.',
+    humanities: 'Helps interpret civic rights, electoral decisions, economic news, geographic maps, and historical heritage responsibly.',
+    commerce: 'Applied in business bookkeeping, financial statement analysis, household budgeting, entrepreneurship, and consumer protection.',
+    computing: 'Powers web software, relational databases, Python data pipelines, ethical AI decision systems, and cybersecurity.',
+    language: 'Builds persuasive communication, empathy through literature, reading comprehension, and clear real-world expression.',
+  };
+
+  const mistakeByStyle = {
+    math: isBasicMath
+      ? 'Sign flips while transposing terms, missing units in mensuration, or skipping NCERT solved examples before attempting exercises.'
+      : 'Sign errors during substitution, forgetting domain restrictions, skipping units, or relying on memorised steps without checking reasoning.',
+    science: 'Writing unbalanced chemical equations, omitting SI units in numericals, confusing definitions, or unlabelled diagram components.',
+    humanities: 'Writing long stories instead of crisp underlined NCERT keywords, or mixing historical dates/constitutional articles.',
+    commerce: 'Missing narrations/formats in ledger/journal entries, omitting working notes, or misclassifying cash-flow activities.',
+    computing: 'Off-by-one indexing bugs, incorrect SQL GROUP BY/HAVING syntax, or neglecting edge-case inputs during dry runs.',
+    language: 'Exceeding CBSE word limits, vague plot summaries without textual quotes/themes, or grammatical tense shifts.',
+  };
+
+  return {
+    beginner: {
+      label: 'Beginner-Friendly Intuition',
+      whatItMeans: `${chapterTitle} (Class ${classNum} ${subjName} Ch ${chapterNum}) starts with one simple idea: ${summary || `building everyday intuition around ${chapterTitle}`}`,
+      whyItMatters: `Mastering the intuition of ${chapterTitle} first keeps higher concepts from feeling like confusing memorisation.`,
+      howItWorks: `Start slowly: 1) Read ${firstDef} 2) Trace one small solved example line-by-line before touching harder problems.`,
+      realWorldUse: realWorldByStyle[style],
+    },
+    standard: {
+      label: 'Standard School / NCERT Level',
+      whatItMeans: summary || `${chapterTitle} is Chapter ${chapterNum} in ${textbookTitle} for Session 2026–27.`,
+      whyItMatters: isBasicMath
+        ? 'CBSE Mathematics Basic (241) focuses ~75% marks on remembering/understanding NCERT textbook concepts and direct formula applications.'
+        : `Core school & CBSE exam blueprint weightage relies directly on ${textbookTitle} definitions, examples, and step-by-step reasoning.`,
+      howItWorks: `Anchor every concept around ${firstFormula}. Practise all in-text questions and end-of-chapter NCERT exercises.`,
+      realWorldUse: realWorldByStyle[style],
+    },
+    detailed: {
+      label: 'Detailed Conceptual & Mistake-Proofing',
+      whatItMeans: `Deep conceptual mastery connects why rules in ${chapterTitle} hold across boundary cases, proofs, derivations, and competency case studies.`,
+      whyItMatters: 'Students aiming for 95–100/100 lose marks mainly on subtle competency twists or presentation gaps—not untouched chapters.',
+      howItWorks: `Step 1: Verify assumptions behind "${firstFormula}". Step 2: Write complete units/working notes. Step 3: Self-test using Medium/Hard questions without hints.`,
+      commonMistakes: mistakeByStyle[style],
+    },
+    advanced: {
+      label: 'Supplementary Advanced Enrichment (Non-Mandatory Beyond CBSE Core)',
+      isSupplementary: true,
+      badge: 'SUPPLEMENTARY CONTENT',
+      whatItMeans: `Enrichment extensions connect Class ${classNum} ${chapterTitle} to Olympiad reasoning, multi-concept synthesis, and Class ${Math.min(12, classNum + 1)}–12 bridge ideas.`,
+      whyItMatters: isBasicMath
+        ? 'Optional curiosity enrichment—note that CBSE Basic Math (241) students planning Class 11 Core Math (041) later must clear Standard Math (041) via compartment.'
+        : 'Deepens scientific/mathematical curiosity and real-world transfer without overloading compulsory school exam scope.',
+      howItWorks: 'Attempt cross-chapter synthesis challenges and design your own explanatory mini-case or real-world observation note.',
+    },
+  };
 }
 
 function getStageLabel(classNum) {
@@ -130,12 +205,27 @@ function selectPool(classNum, style) {
 
 export function buildChapterBundle(classNum, subjectObj, textbookTitle, chapterNum, chapterTitle, boardEntry = null) {
   if (boardEntry) {
+    const defs = boardEntry.definitions || [];
+    const forms = boardEntry.formulas || [];
     return {
       summary: boardEntry.summary,
-      definitions: boardEntry.definitions || [],
-      formulas: boardEntry.formulas || [],
+      definitions: defs,
+      formulas: forms,
       exercises: boardEntry.exercises || [`Solve all NCERT textbook exercises and Board-pattern questions for ${chapterTitle}.`],
       diagramSvg: boardEntry.diagramSvg || '',
+      explanationLevels:
+        boardEntry.explanationLevels ||
+        buildExplanationLevels({
+          classNum,
+          subjName: subjectObj.name,
+          subjSlug: subjectObj.slug,
+          textbookTitle,
+          chapterNum,
+          chapterTitle,
+          summary: boardEntry.summary,
+          definitions: defs,
+          formulas: forms,
+        }),
       solutions: boardEntry.solutions || [],
       revision: boardEntry.revision || [],
       quizQuestions: boardEntry.quizQuestions || [],
@@ -146,8 +236,11 @@ export function buildChapterBundle(classNum, subjectObj, textbookTitle, chapterN
   const style = getSubjectStyle(subjectObj.slug);
   const stage = getStageLabel(classNum);
   const subjName = subjectObj.name;
+  const isBasicMath = subjectObj.slug === 'mathematics-basic';
 
-  const summary = `${chapterTitle} is Chapter ${chapterNum} of CBSE Class ${classNum} ${subjName} (${textbookTitle}) under the 2026–27 ${stage}. This chapter develops core conceptual understanding, key terminology, NCERT textbook problem-solving, and structured exam preparation.`;
+  const summary = isBasicMath
+    ? `${chapterTitle} follows CBSE Class 10 Mathematics Basic (Code 241) blueprint aligned with the rationalised NCERT textbook (75% Remembering & Understanding focus, 15% Applying, 10% Analytical). Master core definitions, formulas, and direct NCERT exercises step by step.`
+    : `${chapterTitle} is Chapter ${chapterNum} of Class ${classNum} ${subjName} (${textbookTitle}) for 2026–27 ${stage}. Builds deep conceptual understanding, definitions, textbook reasoning, and real-world application.`;
 
   const definitionsByStyle = {
     math: [
@@ -299,12 +392,26 @@ export function buildChapterBundle(classNum, subjectObj, textbookTitle, chapterN
     },
   ];
 
+  const selectedDefs = definitionsByStyle[style] || definitionsByStyle.language;
+  const selectedFormulas = formulasByStyle[style] || formulasByStyle.language;
+
   return {
     summary,
-    definitions: definitionsByStyle[style] || definitionsByStyle.language,
-    formulas: formulasByStyle[style] || formulasByStyle.language,
+    definitions: selectedDefs,
+    formulas: selectedFormulas,
     exercises,
     diagramSvg: '',
+    explanationLevels: buildExplanationLevels({
+      classNum,
+      subjName,
+      subjSlug: subjectObj.slug,
+      textbookTitle,
+      chapterNum,
+      chapterTitle,
+      summary,
+      definitions: selectedDefs,
+      formulas: selectedFormulas,
+    }),
     solutions,
     revision,
     quizQuestions: [...chapterSpecificQuestions, ...subjectPool].slice(0, 10),

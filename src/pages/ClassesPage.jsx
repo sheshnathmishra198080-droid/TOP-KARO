@@ -13,11 +13,16 @@ const STAGES = [
 export default function ClassesPage() {
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     document.title = 'CBSE Classes 1 to 12 | TOP KARO';
     apiFetch('/api/classes')
-      .then((res) => setClasses(res.classes || []))
+      .then((res) => {
+        setClasses(res.classes || []);
+        setError('');
+      })
+      .catch((err) => setError(err.message || 'Unable to load classes list.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -34,6 +39,12 @@ export default function ClassesPage() {
           Every class page follows the applicable CBSE curriculum with dedicated subjects, NCERT textbook portals, chapter notes, solutions, Quick Revision sheets, and interactive quizzes.
         </p>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-4 text-sm font-semibold text-rose-700 dark:text-rose-200">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

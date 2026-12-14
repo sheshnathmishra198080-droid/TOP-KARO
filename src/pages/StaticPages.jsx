@@ -101,11 +101,12 @@ export function ContactPage() {
 export function PrivacyPolicyPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 space-y-6">
-      <h1 className="text-3xl font-extrabold text-navy-900 dark:text-white">Privacy Policy</h1>
+      <h1 className="text-3xl font-extrabold text-navy-900 dark:text-white">Privacy &amp; Child Safety Policy (DPDP Aligned)</h1>
       <div className="rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 space-y-4 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-        <p>TOP KARO allows students to access all public CBSE study materials, NCERT references, Quick Revision sheets, and practice quizzes without creating an account.</p>
-        <p>If you choose to register a student account, we store only your name, email address, securely hashed password, preferred class, bookmarks, and quiz history to provide personal progress analytics.</p>
-        <p>We never sell student data or show invasive tracking advertisements.</p>
+        <p><strong>Free Public Access Without Forced Sign-Up:</strong> TOP KARO allows students to read curriculum notes, NCERT portal references, Quick Revision, Practicals, Tools, Holistic pathways, Careers, and practice quizzes without registering.</p>
+        <p><strong>Data Minimisation &amp; Minor Safeguards:</strong> Registered student accounts store only name, email, salted bcrypt password hash, class, optional guardian contact, bookmarks, quiz history, and voluntary study planning data. We enforce zero behavioural tracking ads, zero public student leaderboards/rankings, zero location tracking, and zero manipulative streaks.</p>
+        <p><strong>Your Rights (Access, Correction &amp; Erasure):</strong> Signed-in students can download a complete JSON copy of their stored data and permanently delete their account and all planner/quiz records anytime inside the Student Dashboard (`/dashboard`). Guest planner data can also be wiped directly inside `/planner`.</p>
+        <p><strong>Grievance &amp; Safety Contact:</strong> Parents, guardians, and students can report privacy or safety concerns anytime via the Feedback / Contact page.</p>
       </div>
     </div>
   );
@@ -114,11 +115,11 @@ export function PrivacyPolicyPage() {
 export function TermsPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 space-y-6">
-      <h1 className="text-3xl font-extrabold text-navy-900 dark:text-white">Terms &amp; Conditions</h1>
+      <h1 className="text-3xl font-extrabold text-navy-900 dark:text-white">Terms, Curriculum Scope &amp; Attribution</h1>
       <div className="rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 space-y-4 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-        <p>TOP KARO educational materials are provided for personal academic study and CBSE exam preparation.</p>
-        <p>Official NCERT textbooks and CBSE board question papers remain the copyright of NCERT and CBSE respectively and are linked with attribution to their official portals.</p>
-        <p>Original TOP KARO notes, revision sheets, and quizzes may not be commercially republished without prior permission.</p>
+        <p><strong>Educational Companion, Not School Replacement:</strong> TOP KARO complements schools, teachers, prescribed NCERT textbooks, laboratories, and real-world learning. It does not guarantee examination marks or decide future careers.</p>
+        <p><strong>CBSE vs NCERT / School Framework:</strong> Classes 9–12 follow applicable CBSE session requirements (`cbseacademic.nic.in`). Classes 1–8 follow NCERT NCF-FS / NCF-SE and school-prescribed frameworks; individual schools determine internal assessments and activity rubrics.</p>
+        <p><strong>Copyright &amp; Verification Transparency:</strong> Official NCERT books and CBSE papers link directly to official portals (`ncert.nic.in`, `cbseacademic.nic.in`). All original TOP KARO notes, practice sheets, and solutions carry explicit provenance &amp; verification status labels (`VERIFIED AGAINST OFFICIAL SOURCE`, `INDEPENDENTLY CROSS-CHECKED`, `VERIFICATION PENDING`, or `SUPPLEMENTARY CONTENT`).</p>
       </div>
     </div>
   );

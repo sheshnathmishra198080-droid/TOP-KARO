@@ -14,22 +14,44 @@ import {
   ShieldCheck,
   LogOut,
   Sparkles,
+  FlaskConical,
+  Calculator,
+  HeartHandshake,
+  Compass,
+  Type,
 } from 'lucide-react';
 import Logo from './Logo';
 import { useApp } from '../context/AppContext';
 
 export default function Navbar() {
-  const { darkMode, toggleDarkMode, user, logout } = useApp();
+  const {
+    darkMode,
+    toggleDarkMode,
+    largeFont,
+    toggleLargeFont,
+    activeSession,
+    setActiveSession,
+    sessions,
+    user,
+    logout,
+  } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
 
   const navItems = [
-    { to: '/classes', label: 'Classes 1–12', icon: BookOpen },
-    { to: '/planner', label: 'AI Study Planner', icon: Sparkles },
-    { to: '/quick-revision', label: 'Quick Revision', icon: Zap },
+    { to: '/classes', label: 'Classes', icon: BookOpen },
+    { to: '/planner', label: 'AI Planner', icon: Sparkles },
     { to: '/quizzes', label: 'Quizzes', icon: ClipboardCheck },
-    { to: '/sample-papers', label: 'Sample Papers', icon: FileText },
-    { to: '/search', label: 'Search', icon: Search },
+    { to: '/practicals', label: 'Practicals', icon: FlaskConical },
+    { to: '/tools', label: 'Tools', icon: Calculator },
+    { to: '/holistic', label: 'Holistic', icon: HeartHandshake },
+    { to: '/careers', label: 'Careers', icon: Compass },
+    { to: '/sample-papers', label: 'Papers', icon: FileText },
+  ];
+
+  const extraMobileItems = [
+    { to: '/quick-revision', label: 'Quick Revision', icon: Zap },
+    { to: '/search', label: 'Smart Search', icon: Search },
   ];
 
   return (
@@ -61,12 +83,40 @@ export default function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <select
+            value={activeSession}
+            onChange={(e) => setActiveSession(e.target.value)}
+            aria-label="Select Academic Session"
+            className="hidden xl:block rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-2.5 py-2 text-xs font-bold text-navy-900 dark:text-sky-300"
+          >
+            {sessions.map((s) => (
+              <option key={s.id || s.label} value={s.label}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={toggleLargeFont}
+            aria-label="Toggle larger readable font"
+            aria-pressed={largeFont}
+            title={largeFont ? 'Standard font size' : 'Larger font size'}
+            className={`p-2 rounded-xl border transition-colors ${
+              largeFont
+                ? 'border-electric-600 bg-electric-50 text-electric-600 dark:bg-electric-600/20 dark:text-sky-300'
+                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800'
+            }`}
+          >
+            <Type className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             onClick={toggleDarkMode}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition-colors"
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition-colors"
           >
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -115,6 +165,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
+            aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
             className="lg:hidden p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
           >
@@ -125,7 +176,20 @@ export default function Navbar() {
 
       {mobileOpen && (
         <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900 px-4 py-4 space-y-1.5">
-          {navItems.map((item) => {
+          <div className="pb-2 mb-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-500">Academic Session:</span>
+            <select
+              value={activeSession}
+              onChange={(e) => setActiveSession(e.target.value)}
+              aria-label="Academic Session"
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-2.5 py-1 text-xs font-bold"
+            >
+              {sessions.map((s) => (
+                <option key={s.id || s.label} value={s.label}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+          {[...navItems, ...extraMobileItems].map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

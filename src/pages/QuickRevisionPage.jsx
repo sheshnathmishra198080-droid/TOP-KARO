@@ -12,6 +12,7 @@ export default function QuickRevisionPage() {
   const [revealedIds, setRevealedIds] = useState({});
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     document.title = 'Quick Revision — 1-Mark, Short Answers & Formula Sheets | TOP KARO';
@@ -19,6 +20,7 @@ export default function QuickRevisionPage() {
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     const qs = new URLSearchParams();
     if (classNumber) qs.set('classNumber', classNumber);
     if (subjectSlug) qs.set('subjectSlug', subjectSlug);
@@ -26,6 +28,10 @@ export default function QuickRevisionPage() {
 
     apiFetch(`/api/quick-revision?${qs.toString()}`)
       .then((res) => setItems(res.items || []))
+      .catch((err) => {
+        setItems([]);
+        setError(err.message || 'Unable to load Quick Revision items.');
+      })
       .finally(() => setLoading(false));
   }, [classNumber, subjectSlug, category]);
 
@@ -125,7 +131,11 @@ export default function QuickRevisionPage() {
       </div>
 
       {/* Items */}
-      {loading ? (
+      {error ? (
+        <div role="alert" className="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-6 text-center text-sm font-semibold text-rose-700 dark:text-rose-200">
+          {error}
+        </div>
+      ) : loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-32 rounded-2xl bg-slate-200 dark:bg-navy-800 animate-pulse" />

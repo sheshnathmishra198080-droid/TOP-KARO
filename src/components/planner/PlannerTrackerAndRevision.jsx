@@ -292,6 +292,23 @@ export default function PlannerTrackerAndRevision({
                     );
                   })}
                 </div>
+
+                {/* Per-Chapter Revision & Doubt Notes */}
+                <div className="pt-1 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                  <input
+                    type="text"
+                    defaultValue={ch.notes || ''}
+                    placeholder="Personal chapter notes / formulas / doubts to revisit..."
+                    onBlur={(e) => {
+                      const val = e.target.value.trim();
+                      if (val !== (ch.notes || '').trim()) {
+                        updateChapter(ch.id, { notes: val });
+                      }
+                    }}
+                    className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 px-3 py-1.5 text-xs"
+                  />
+                  <span className="text-[10px] text-slate-400 shrink-0">Auto-saves on blur</span>
+                </div>
               </div>
             );
           })}

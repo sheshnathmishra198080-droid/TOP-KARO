@@ -16,6 +16,7 @@ export default function SearchPage() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     document.title = q ? `Search: ${q} | TOP KARO` : 'Search CBSE Study Materials | TOP KARO';
@@ -23,6 +24,7 @@ export default function SearchPage() {
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     const qs = new URLSearchParams();
     if (q) qs.set('q', q);
     if (classNumber) qs.set('classNumber', classNumber);
@@ -31,6 +33,10 @@ export default function SearchPage() {
 
     apiFetch(`/api/search?${qs.toString()}`)
       .then(setData)
+      .catch((err) => {
+        setData(null);
+        setError(err.message || 'Search failed. Please try again.');
+      })
       .finally(() => setLoading(false));
   }, [q, classNumber, subject, resourceType]);
 
@@ -134,7 +140,11 @@ export default function SearchPage() {
         </div>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div role="alert" className="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 p-6 text-center text-sm font-semibold text-rose-700 dark:text-rose-200">
+          {error}
+        </div>
+      ) : loading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800 animate-pulse" />
@@ -186,7 +196,7 @@ export default function SearchPage() {
                       </div>
                       <h3 className="font-bold text-sm text-navy-900 dark:text-white truncate">{m.title}</h3>
                     </div>
-                    {m.external_url && !m.is_generated_pdf ? (
+                    {m.external_url && /^https?:\/\//i.test(m.external_url) && !m.is_generated_pdf ? (
                       <a
                         href={m.external_url}
                         target="_blank"
@@ -305,7 +315,7 @@ export default function SearchPage() {
                       </div>
                       <div className="font-bold text-sm text-navy-900 dark:text-white">{sp.title}</div>
                     </div>
-                    {sp.external_url && !sp.is_generated_pdf ? (
+                    {sp.external_url && /^https?:\/\//i.test(sp.external_url) && !sp.is_generated_pdf ? (
                       <a href={sp.external_url} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-xl bg-navy-900 text-white text-xs font-bold">
                         Portal
                       </a>

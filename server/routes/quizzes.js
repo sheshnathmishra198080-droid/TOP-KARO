@@ -109,7 +109,7 @@ router.get('/:id', (req, res) => {
        JOIN chapters c ON q.chapter_id = c.id
        JOIN subjects s ON c.subject_id = s.id
        JOIN classes cl ON s.class_id = cl.id
-       WHERE q.id = ?`
+       WHERE q.id = ? AND q.is_published = 1`
     )
     .get(req.params.id);
   if (!quiz) return res.status(404).json({ error: 'Quiz not found' });
@@ -128,7 +128,7 @@ router.get('/:id', (req, res) => {
 });
 
 router.post('/:id/start', (req, res) => {
-  const quiz = db.prepare('SELECT * FROM quizzes WHERE id = ?').get(req.params.id);
+  const quiz = db.prepare('SELECT * FROM quizzes WHERE id = ? AND is_published = 1').get(req.params.id);
   if (!quiz) return res.status(404).json({ error: 'Quiz not found' });
 
   const { mode = 'practice', difficulty = 'all', count = 10, questionIds = null } = req.body || {};
@@ -200,19 +200,22 @@ router.post('/:id/check-question', (req, res) => {
 router.post('/:id/submit', optionalAuth, (req, res) => {
   const quiz = db
     .prepare(
-      `SELECT q.*, c.id AS chapter_id, c.title AS chapter_title, s.name AS subject_name, cl.name AS class_name
+      `SELECT q.*, c.id AS chapter_id, c.title AS chapter_title, s.name AS subject_name, cl.name AS class_name, cl.number AS class_number
        FROM quizzes q
        JOIN chapters c ON q.chapter_id = c.id
        JOIN subjects s ON c.subject_id = s.id
        JOIN classes cl ON s.class_id = cl.id
-       WHERE q.id = ?`
+       WHERE q.id = ? AND q.is_published = 1`
     )
     .get(req.params.id);
   if (!quiz) return res.status(404).json({ error: 'Quiz not found' });
 
   const { mode = 'practice', difficulty = 'all', questionIds = [], answers = {}, timeTakenSeconds = 0 } = req.body || {};
-  if (!Array.isArray(questionIds) || questionIds.length === 0) {
-    return res.status(400).json({ error: 'No questions provided for evaluation' });
+  const uniqueQuestionIds = Array.isArray(questionIds)
+    ? [...new Set(questionIds.map((x) => Number(x)).filter((x) => Number.isFinite(x) && x > 0))].slice(0, 30)
+    : [];
+  if (uniqueQuestionIds.length === 0) {
+    return res.status(400).json({ error: 'No valid questions provided for evaluation' });
   }
 
   const allQuestions = db.prepare('SELECT * FROM quiz_questions WHERE quiz_id = ?').all(quiz.id);
@@ -231,8 +234,8 @@ router.post('/:id/submit', optionalAuth, (req, res) => {
     hard: { total: 0, correct: 0 },
   };
 
-  for (const qId of questionIds) {
-    const qRow = qMap.get(Number(qId));
+  for (const qId of uniqueQuestionIds) {
+    const qRow = qMap.get(qId);
     if (!qRow) continue;
 
     const userAns = answers[qId] ?? answers[String(qId)];
@@ -289,6 +292,37 @@ router.post('/:id/submit', optionalAuth, (req, res) => {
         JSON.stringify(breakdown.map((b) => ({ id: b.questionId, status: b.status })))
       );
     attemptId = Number(ins.lastInsertRowid);
+  }
+
+  // Record incorrect answers into Mistake Notebook cleanly for adaptive retesting
+  const guestKey = String(req.headers['x-planner-guest'] || '').trim();
+  if (req.user || (guestKey && guestKey.length >= 6)) {
+    const insMistake = db.prepare(
+      `INSERT INTO mistake_notebook (user_id, guest_key, class_number, subject_name, chapter_id, chapter_title, question_id, question_text, user_answer, correct_answer, misconception_note, mastery_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'needs_review')`
+    );
+    const existsMistake = req.user
+      ? db.prepare("SELECT id FROM mistake_notebook WHERE user_id = ? AND question_id = ? AND mastery_status != 'mastered' LIMIT 1")
+      : db.prepare("SELECT id FROM mistake_notebook WHERE user_id IS NULL AND guest_key = ? AND question_id = ? AND mastery_status != 'mastered' LIMIT 1");
+
+    for (const item of breakdown) {
+      if (item.status !== 'incorrect') continue;
+      const already = existsMistake.get(req.user ? req.user.id : guestKey, item.questionId);
+      if (already) continue;
+      insMistake.run(
+        req.user ? req.user.id : null,
+        req.user ? '' : guestKey,
+        quiz.class_number || 10,
+        quiz.subject_name,
+        quiz.chapter_id,
+        quiz.chapter_title,
+        item.questionId,
+        item.question_text.slice(0, 500),
+        String(typeof item.userAnswer === 'object' ? JSON.stringify(item.userAnswer) : item.userAnswer || '').slice(0, 300),
+        String(typeof item.correctAnswer === 'object' ? JSON.stringify(item.correctAnswer) : item.correctAnswer || '').slice(0, 300),
+        String(item.explanation || '').slice(0, 500)
+      );
+    }
   }
 
   res.json({

@@ -64,7 +64,8 @@ export const REVISION_CATEGORY_LABELS = {
 };
 
 export const ALL_CBSE_SUBJECT_OPTIONS = [
-  { value: 'mathematics', label: 'Mathematics' },
+  { value: 'mathematics', label: 'Mathematics / Mathematics Standard (041)' },
+  { value: 'mathematics-basic', label: 'Mathematics Basic (241)' },
   { value: 'science', label: 'Science' },
   { value: 'physics', label: 'Physics' },
   { value: 'chemistry', label: 'Chemistry' },
@@ -73,11 +74,13 @@ export const ALL_CBSE_SUBJECT_OPTIONS = [
   { value: 'evs', label: 'Environmental Studies (EVS)' },
   { value: 'english', label: 'English' },
   { value: 'english-core', label: 'English Core' },
-  { value: 'hindi', label: 'Hindi' },
+  { value: 'hindi', label: 'Hindi / Hindi Course A (002)' },
+  { value: 'hindi-course-b', label: 'Hindi Course B (085)' },
   { value: 'sanskrit', label: 'Sanskrit' },
   { value: 'accountancy', label: 'Accountancy' },
   { value: 'business-studies', label: 'Business Studies' },
   { value: 'economics', label: 'Economics' },
+  { value: 'artificial-intelligence', label: 'Artificial Intelligence (417)' },
   { value: 'computer-science', label: 'Computer Science' },
   { value: 'informatics-practices', label: 'Informatics Practices' },
   { value: 'information-technology', label: 'Information Technology (402)' },
@@ -88,6 +91,43 @@ export const ALL_CBSE_SUBJECT_OPTIONS = [
   { value: 'psychology', label: 'Psychology' },
   { value: 'sociology', label: 'Sociology' },
 ];
+
+export const VERIFICATION_BADGES = {
+  'VERIFIED AGAINST OFFICIAL SOURCE': { label: 'Verified Against Official Source', color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' },
+  'INDEPENDENTLY CROSS-CHECKED': { label: 'Independently Cross-Checked (Unofficial)', color: 'bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300' },
+  'VERIFICATION PENDING': { label: 'Verification Pending', color: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' },
+  SUPPLEMENTARY_CONTENT: { label: 'Supplementary Content', color: 'bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300' },
+  'SUPPLEMENTARY CONTENT': { label: 'Supplementary Content', color: 'bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300' },
+  OUTDATED: { label: 'Outdated — Under Review', color: 'bg-rose-100 text-rose-800' },
+  'SOURCE CONFLICT': { label: 'Source Conflict — Check Official Portal', color: 'bg-rose-100 text-rose-800' },
+  'NOT OFFICIALLY CONFIRMED': { label: 'Not Officially Confirmed', color: 'bg-slate-100 text-slate-700' },
+};
+
+export async function downloadAuthenticatedFile(url, fallbackFilename = 'download.pdf', extraHeaders = {}) {
+  const token = getToken();
+  const headers = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...extraHeaders,
+  };
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    let msg = `Download failed (${res.status})`;
+    try {
+      const json = await res.json();
+      if (json?.error) msg = json.error;
+    } catch {}
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = fallbackFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+}
 
 export function formatDuration(seconds) {
   const s = Math.max(0, Number(seconds) || 0);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { db, safeJsonParse, UPLOADS_DIR } from '../db.js';
 import { optionalAuth } from '../auth.js';
 import { streamMaterialPdf, streamSamplePaperPdf } from '../pdfGenerator.js';
+import { isSafeHttpUrl, sanitizeSvg } from '../security.js';
 
 const router = express.Router();
 
@@ -275,12 +276,14 @@ router.get('/chapters/:classSlug/:subjectSlug/:chapterSlug', optionalAuth, (req,
     textbook,
     chapter: {
       ...chapter,
+      diagram_svg: sanitizeSvg(chapter.diagram_svg),
+      explanation_levels: safeJsonParse(chapter.explanation_levels_json, {}),
       key_definitions: safeJsonParse(chapter.key_definitions_json, []),
       formulas_diagrams: safeJsonParse(chapter.formulas_diagrams_json, []),
       practice_exercises: safeJsonParse(chapter.practice_exercises_json, []),
     },
     materials,
-    solutions,
+    solutions: solutions.map((s) => ({ ...s, diagram_svg: sanitizeSvg(s.diagram_svg) })),
     revisionItems,
     quiz: quiz && quiz.question_count > 0 ? quiz : null,
     relatedChapters,
@@ -495,8 +498,26 @@ router.get('/search', (req, res) => {
     samplePapers: [],
   };
 
+  const buildWhere = (extraCond = '') => {
+    const conds = [];
+    const args = [];
+    if (extraCond) conds.push(extraCond);
+    if (effClass) {
+      conds.push('cl.number = ?');
+      args.push(effClass);
+    }
+    if (subject) {
+      conds.push('s.slug = ?');
+      args.push(String(subject));
+    }
+    return { whereSql: conds.length ? `WHERE ${conds.join(' AND ')}` : '', args };
+  };
+
   // Chapters
   if (!resourceType || resourceType === 'all' || resourceType === 'chapters') {
+    const w = buildWhere(tokens.length ? '(LOWER(c.title) LIKE ? OR LOWER(s.name) LIKE ? OR LOWER(c.summary) LIKE ?)' : '');
+    const tLike = tokens.length ? `%${tokens[0]}%` : '';
+    const args = tokens.length ? [tLike, tLike, tLike, ...w.args] : w.args;
     const chRows = db
       .prepare(
         `SELECT c.id, c.chapter_number, c.title, c.slug, c.summary, c.is_popular,
@@ -505,12 +526,14 @@ router.get('/search', (req, res) => {
          FROM chapters c
          JOIN subjects s ON c.subject_id = s.id
          JOIN classes cl ON s.class_id = cl.id
-         ${effClass ? 'WHERE cl.number = ?' : ''}`
+         ${w.whereSql}
+         ORDER BY c.is_popular DESC, c.view_count DESC
+         LIMIT 160`
       )
-      .all(...(effClass ? [effClass] : []));
+      .all(...args);
 
     results.chapters = chRows
-      .filter((r) => (!subject || r.subject_slug === subject) && matchesTokens(`${r.class_name} ${r.subject_name} ${r.title} ${r.summary}`))
+      .filter((r) => matchesTokens(`${r.class_name} ${r.subject_name} ${r.title} ${r.summary}`))
       .map((r) => ({ ...r, _score: scoreMatch(`${r.class_name} ${r.subject_name} ${r.title}`, r.is_popular) }))
       .sort((a, b) => b._score - a._score)
       .slice(0, 20);
@@ -518,6 +541,9 @@ router.get('/search', (req, res) => {
 
   // Materials / PDFs
   if (!resourceType || resourceType === 'all' || resourceType === 'pdfs' || resourceType === 'notes') {
+    const w = buildWhere(tokens.length ? '(LOWER(m.title) LIKE ? OR LOWER(c.title) LIKE ? OR LOWER(s.name) LIKE ?)' : '');
+    const tLike = tokens.length ? `%${tokens[0]}%` : '';
+    const args = tokens.length ? [tLike, tLike, tLike, ...w.args] : w.args;
     const matRows = db
       .prepare(
         `SELECT m.*, c.title AS chapter_title, c.slug AS chapter_slug, c.is_popular,
@@ -527,13 +553,14 @@ router.get('/search', (req, res) => {
          JOIN chapters c ON m.chapter_id = c.id
          JOIN subjects s ON c.subject_id = s.id
          JOIN classes cl ON s.class_id = cl.id
-         ${effClass ? 'WHERE cl.number = ?' : ''}`
+         ${w.whereSql}
+         ORDER BY c.is_popular DESC, m.id ASC
+         LIMIT 200`
       )
-      .all(...(effClass ? [effClass] : []));
+      .all(...args);
 
     results.materials = matRows
       .filter((r) => {
-        if (subject && r.subject_slug !== subject) return false;
         if (resourceType === 'notes' && !['chapter_notes_pdf', 'quick_revision_pdf'].includes(r.material_type)) return false;
         return matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.title} ${r.material_type}`);
       })
@@ -544,6 +571,9 @@ router.get('/search', (req, res) => {
 
   // Solutions
   if (!resourceType || resourceType === 'all' || resourceType === 'solutions') {
+    const w = buildWhere(tokens.length ? '(LOWER(c.title) LIKE ? OR LOWER(ns.question_text) LIKE ? OR LOWER(s.name) LIKE ?)' : '');
+    const tLike = tokens.length ? `%${tokens[0]}%` : '';
+    const args = tokens.length ? [tLike, tLike, tLike, ...w.args] : w.args;
     const solRows = db
       .prepare(
         `SELECT ns.*, c.title AS chapter_title, c.slug AS chapter_slug,
@@ -553,12 +583,14 @@ router.get('/search', (req, res) => {
          JOIN chapters c ON ns.chapter_id = c.id
          JOIN subjects s ON c.subject_id = s.id
          JOIN classes cl ON s.class_id = cl.id
-         ${effClass ? 'WHERE cl.number = ?' : ''}`
+         ${w.whereSql}
+         ORDER BY c.is_popular DESC, ns.id ASC
+         LIMIT 160`
       )
-      .all(...(effClass ? [effClass] : []));
+      .all(...args);
 
     results.solutions = solRows
-      .filter((r) => (!subject || r.subject_slug === subject) && matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.question_text} ${r.final_answer}`))
+      .filter((r) => matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.question_text} ${r.final_answer}`))
       .map((r) => ({ ...r, _score: scoreMatch(`${r.chapter_title} ${r.question_text} ${r.subject_name}`, 1) }))
       .sort((a, b) => b._score - a._score)
       .slice(0, 20);
@@ -566,6 +598,9 @@ router.get('/search', (req, res) => {
 
   // Revision
   if (!resourceType || resourceType === 'all' || resourceType === 'revision') {
+    const w = buildWhere(tokens.length ? '(LOWER(c.title) LIKE ? OR LOWER(ri.prompt) LIKE ? OR LOWER(s.name) LIKE ?)' : '');
+    const tLike = tokens.length ? `%${tokens[0]}%` : '';
+    const args = tokens.length ? [tLike, tLike, tLike, ...w.args] : w.args;
     const revRows = db
       .prepare(
         `SELECT ri.*, c.title AS chapter_title, c.slug AS chapter_slug,
@@ -575,12 +610,14 @@ router.get('/search', (req, res) => {
          JOIN chapters c ON ri.chapter_id = c.id
          JOIN subjects s ON c.subject_id = s.id
          JOIN classes cl ON s.class_id = cl.id
-         ${effClass ? 'WHERE cl.number = ?' : ''}`
+         ${w.whereSql}
+         ORDER BY c.is_popular DESC, ri.id ASC
+         LIMIT 160`
       )
-      .all(...(effClass ? [effClass] : []));
+      .all(...args);
 
     results.revision = revRows
-      .filter((r) => (!subject || r.subject_slug === subject) && matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.prompt} ${r.answer}`))
+      .filter((r) => matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.prompt} ${r.answer}`))
       .map((r) => ({ ...r, _score: scoreMatch(`${r.chapter_title} ${r.prompt} ${r.subject_name}`, 1) }))
       .sort((a, b) => b._score - a._score)
       .slice(0, 20);
@@ -588,6 +625,11 @@ router.get('/search', (req, res) => {
 
   // Quizzes
   if (!resourceType || resourceType === 'all' || resourceType === 'quizzes') {
+    const w = buildWhere(
+      tokens.length ? 'q.is_published = 1 AND (LOWER(q.title) LIKE ? OR LOWER(c.title) LIKE ? OR LOWER(s.name) LIKE ?)' : 'q.is_published = 1'
+    );
+    const tLike = tokens.length ? `%${tokens[0]}%` : '';
+    const args = tokens.length ? [tLike, tLike, tLike, ...w.args] : w.args;
     const qzRows = db
       .prepare(
         `SELECT q.*, c.title AS chapter_title, c.slug AS chapter_slug,
@@ -598,12 +640,14 @@ router.get('/search', (req, res) => {
          JOIN chapters c ON q.chapter_id = c.id
          JOIN subjects s ON c.subject_id = s.id
          JOIN classes cl ON s.class_id = cl.id
-         WHERE q.is_published = 1 ${effClass ? 'AND cl.number = ?' : ''}`
+         ${w.whereSql}
+         ORDER BY c.is_popular DESC, q.id ASC
+         LIMIT 120`
       )
-      .all(...(effClass ? [effClass] : []));
+      .all(...args);
 
     results.quizzes = qzRows
-      .filter((r) => (!subject || r.subject_slug === subject) && matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.title}`))
+      .filter((r) => matchesTokens(`${r.class_name} ${r.subject_name} ${r.chapter_title} ${r.title}`))
       .map((r) => ({ ...r, _score: scoreMatch(`${r.title} ${r.chapter_title} ${r.subject_name}`, 1) }))
       .sort((a, b) => b._score - a._score)
       .slice(0, 15);
@@ -611,6 +655,9 @@ router.get('/search', (req, res) => {
 
   // Sample Papers
   if (!resourceType || resourceType === 'all' || resourceType === 'papers') {
+    const w = buildWhere(tokens.length ? '(LOWER(sp.title) LIKE ? OR LOWER(s.name) LIKE ?)' : '');
+    const tLike = tokens.length ? `%${tokens[0]}%` : '';
+    const args = tokens.length ? [tLike, tLike, ...w.args] : w.args;
     const spRows = db
       .prepare(
         `SELECT sp.*, cl.name AS class_name, cl.slug AS class_slug, cl.number AS class_number,
@@ -618,12 +665,14 @@ router.get('/search', (req, res) => {
          FROM sample_papers sp
          JOIN classes cl ON sp.class_id = cl.id
          JOIN subjects s ON sp.subject_id = s.id
-         ${effClass ? 'WHERE cl.number = ?' : ''}`
+         ${w.whereSql}
+         ORDER BY sp.academic_year DESC, sp.id DESC
+         LIMIT 80`
       )
-      .all(...(effClass ? [effClass] : []));
+      .all(...args);
 
     results.samplePapers = spRows
-      .filter((r) => (!subject || r.subject_slug === subject) && matchesTokens(`${r.class_name} ${r.subject_name} ${r.title} ${r.paper_type}`))
+      .filter((r) => matchesTokens(`${r.class_name} ${r.subject_name} ${r.title} ${r.paper_type}`))
       .map((r) => ({ ...r, _score: scoreMatch(`${r.title} ${r.subject_name}`, 1) }))
       .sort((a, b) => b._score - a._score)
       .slice(0, 15);
@@ -632,16 +681,62 @@ router.get('/search', (req, res) => {
   res.json({ query: q, detectedClass: effClass, results });
 });
 
+router.get('/sessions', (_req, res) => {
+  const sessions = db.prepare('SELECT id, label, is_active FROM academic_sessions ORDER BY label DESC').all();
+  res.json({ sessions });
+});
+
+router.get('/practicals', (req, res) => {
+  const { classNumber = '', subjectSlug = '', category = '' } = req.query;
+  let sql = 'SELECT * FROM practicals_catalog WHERE 1 = 1';
+  const params = [];
+  if (classNumber) {
+    sql += ' AND class_number = ?';
+    params.push(Number(classNumber));
+  }
+  if (subjectSlug) {
+    sql += ' AND subject_slug = ?';
+    params.push(String(subjectSlug));
+  }
+  if (category && category !== 'all') {
+    sql += ' AND category = ?';
+    params.push(String(category));
+  }
+  sql += ' ORDER BY class_number DESC, id ASC';
+  const rows = db.prepare(sql).all(...params).map((r) => ({
+    ...r,
+    materials: safeJsonParse(r.materials_json, []),
+    procedure: safeJsonParse(r.procedure_json, []),
+    viva_questions: safeJsonParse(r.viva_questions_json, []),
+  }));
+  res.json({ practicals: rows });
+});
+
+const VALID_FEEDBACK_TYPES = new Set(['feedback', 'contact', 'broken_link', 'content_error', 'missing_chapter', 'accessibility', 'bug']);
+
 router.post('/feedback', (req, res) => {
   const { type = 'feedback', name = 'Student', email = '', target_url = '', resource_id = null, message } = req.body || {};
-  if (!message || String(message).trim().length < 5) {
-    return res.status(400).json({ error: 'Please enter a valid message (at least 5 characters).' });
+  const cleanMsg = String(message || '').trim();
+  if (!cleanMsg || cleanMsg.length < 5 || cleanMsg.length > 1500) {
+    return res.status(400).json({ error: 'Please enter a valid message (5 to 1500 characters).' });
+  }
+  const safeType = VALID_FEEDBACK_TYPES.has(String(type)) ? String(type) : 'feedback';
+  const cleanTarget = String(target_url || '').trim();
+  if (cleanTarget && !isSafeHttpUrl(cleanTarget, true)) {
+    return res.status(400).json({ error: 'Invalid target URL format.' });
   }
   const info = db
     .prepare(
       'INSERT INTO feedback_reports (type, name, email, target_url, resource_id, message) VALUES (?, ?, ?, ?, ?, ?)'
     )
-    .run(type, String(name).trim() || 'Anonymous', String(email).trim(), String(target_url).trim(), resource_id, String(message).trim());
+    .run(
+      safeType,
+      (String(name || '').trim() || 'Anonymous').slice(0, 80),
+      String(email || '').trim().slice(0, 120),
+      cleanTarget.slice(0, 300),
+      resource_id && Number.isFinite(Number(resource_id)) ? Number(resource_id) : null,
+      cleanMsg
+    );
 
   res.status(201).json({ id: Number(info.lastInsertRowid), message: 'Thank you! Your report has been recorded.' });
 });

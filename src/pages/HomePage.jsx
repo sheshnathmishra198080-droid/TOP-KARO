@@ -23,11 +23,15 @@ export default function HomePage() {
   const { openPdf, guestRecent } = useApp();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     apiFetch('/api/home')
-      .then(setData)
-      .catch(() => {})
+      .then((res) => {
+        setData(res);
+        setError('');
+      })
+      .catch((err) => setError(err.message || 'Could not load study catalog right now.'))
       .finally(() => setLoading(false));
   }, []);
 
@@ -56,6 +60,11 @@ export default function HomePage() {
       )}
 
       {/* Hero Section */}
+      {error && (
+        <div role="alert" className="bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-800 px-4 py-3 text-center text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-200">
+          {error}
+        </div>
+      )}
       <section className="gradient-hero text-white py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-8 space-y-6">
@@ -499,7 +508,7 @@ export default function HomePage() {
                     <div className="font-bold text-sm text-navy-900 dark:text-white truncate mt-0.5">{sp.title}</div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{sp.source_attribution}</div>
                   </div>
-                  {sp.external_url && !sp.is_generated_pdf ? (
+                  {sp.external_url && /^https?:\/\//i.test(sp.external_url) && !sp.is_generated_pdf ? (
                     <a
                       href={sp.external_url}
                       target="_blank"
