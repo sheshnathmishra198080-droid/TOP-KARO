@@ -60,6 +60,13 @@ export default function PlannerOnboarding({ existingProfile = null, existingChap
     subject_rotation: existingProfile?.subject_rotation || 'rotate',
     target_granularity: existingProfile?.target_granularity || 'daily',
     custom_requirements: existingProfile?.custom_requirements || '',
+    math_level: existingProfile?.math_level || 'standard',
+    hindi_course: existingProfile?.hindi_course || 'A',
+    explanation_level: existingProfile?.explanation_level || 'standard',
+    teaching_order: existingProfile?.teaching_order || 'step_by_step',
+    example_preference: existingProfile?.example_preference || 'theory_first',
+    target_score: existingProfile?.target_score || 95,
+    reminder_frequency: existingProfile?.reminder_frequency || 'daily',
     resources: existingProfile?.resources || ['NCERT textbooks', 'School notebooks', 'Notes'],
     followup_answers: existingProfile?.followup_answers || {},
   });
@@ -325,6 +332,42 @@ export default function PlannerOnboarding({ existingProfile = null, existingChap
               />
             </div>
           </div>
+
+          {/* Class 9-10 Separate Subject Pathways (Basic vs Standard Math, Hindi A vs B) */}
+          {(form.class_number === 9 || form.class_number === 10) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl bg-sky-50/70 dark:bg-navy-800/70 border border-sky-200/70 dark:border-slate-700 p-4">
+              {form.class_number === 10 && (
+                <div>
+                  <label htmlFor="onb-math-level" className="block text-xs font-bold text-navy-900 dark:text-sky-300 uppercase mb-1">
+                    CBSE Class 10 Mathematics Level (Separated Pathway)
+                  </label>
+                  <select
+                    id="onb-math-level"
+                    value={form.math_level}
+                    onChange={(e) => setForm({ ...form, math_level: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 px-3 py-2 text-xs font-bold"
+                  >
+                    <option value="standard">Mathematics Standard (Code 041 — For Class 11–12 Core Math)</option>
+                    <option value="basic">Mathematics Basic (Code 241 — Direct NCERT Formula Focus)</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label htmlFor="onb-hindi-course" className="block text-xs font-bold text-navy-900 dark:text-sky-300 uppercase mb-1">
+                  Hindi Course Option (Class {form.class_number})
+                </label>
+                <select
+                  id="onb-hindi-course"
+                  value={form.hindi_course}
+                  onChange={(e) => setForm({ ...form, hindi_course: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 px-3 py-2 text-xs font-bold"
+                >
+                  <option value="A">Hindi Course A (Code 002 — Kshitij &amp; Kritika)</option>
+                  <option value="B">Hindi Course B (Code 085 — Sparsh &amp; Sanchayan)</option>
+                </select>
+              </div>
+            </div>
+          )}
 
           {/* Subject Selection */}
           <div className="space-y-2.5">
@@ -782,6 +825,45 @@ export default function PlannerOnboarding({ existingProfile = null, existingChap
             </div>
           </div>
 
+          {/* Adaptive Teaching & Exam Target Preferences */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label htmlFor="onb-exp-lvl" className="block text-xs font-bold text-slate-500 uppercase mb-1">Explanation Depth</label>
+              <select id="onb-exp-lvl" value={form.explanation_level} onChange={(e) => setForm({ ...form, explanation_level: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-xs font-semibold">
+                <option value="beginner">Beginner Intuition First</option>
+                <option value="standard">Standard CBSE Level</option>
+                <option value="detailed">Detailed + Exam Pitfalls</option>
+                <option value="advanced">Supplementary Enrichment</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="onb-order" className="block text-xs font-bold text-slate-500 uppercase mb-1">Teaching Sequence</label>
+              <select id="onb-order" value={form.teaching_order} onChange={(e) => setForm({ ...form, teaching_order: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-xs font-semibold">
+                <option value="step_by_step">Step-by-Step Gradual</option>
+                <option value="overview_first">Big-Picture Overview First</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="onb-ex-pref" className="block text-xs font-bold text-slate-500 uppercase mb-1">Concept vs Examples</label>
+              <select id="onb-ex-pref" value={form.example_preference} onChange={(e) => setForm({ ...form, example_preference: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-xs font-semibold">
+                <option value="theory_first">Concept First, Then Problems</option>
+                <option value="examples_first">Solved Examples First</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="onb-target-score" className="block text-xs font-bold text-slate-500 uppercase mb-1">Target Exam Score (%)</label>
+              <input
+                id="onb-target-score"
+                type="number"
+                min={50}
+                max={100}
+                value={form.target_score}
+                onChange={(e) => setForm({ ...form, target_score: Number(e.target.value) })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 text-sm font-bold"
+              />
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-4 text-xs font-bold">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={form.needs_more_revision} onChange={(e) => setForm({ ...form, needs_more_revision: e.target.checked })} />
@@ -851,8 +933,11 @@ export default function PlannerOnboarding({ existingProfile = null, existingChap
                 <span className="font-extrabold uppercase text-electric-600">Academic Target</span>
                 <button type="button" onClick={() => setStep(1)} className="inline-flex items-center gap-1 font-bold text-slate-500 hover:text-electric-600"><Edit3 className="w-3 h-3" /> Edit</button>
               </div>
-              <div><strong>Class &amp; Board:</strong> {form.board} Class {form.class_number} ({form.academic_session}, {form.medium})</div>
+              <div><strong>Class &amp; Board:</strong> {form.board} Class {form.class_number} ({form.academic_session}, {form.medium}) · Target {form.target_score || 95}%</div>
               <div><strong>Exam:</strong> {form.exam_type} on <strong>{form.target_exam_date}</strong> ({followups.availabilitySummary?.daysToExam || '-'} days left)</div>
+              {form.class_number === 10 && (
+                <div><strong>Pathways:</strong> Math ({form.math_level === 'basic' ? 'Basic 241' : 'Standard 041'}) · Hindi Course {form.hindi_course}</div>
+              )}
               <div><strong>Subjects:</strong> {form.selected_subjects.join(', ')}</div>
             </div>
 

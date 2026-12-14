@@ -17,10 +17,12 @@ import {
   Settings,
   Share2,
   Sparkles,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
-import { plannerFetch } from '../lib/plannerApi';
+import { downloadAuthenticatedFile } from '../lib/api';
+import { getOrCreatePlannerGuestKey, plannerFetch } from '../lib/plannerApi';
 import { useApp } from '../context/AppContext';
 import PlannerOnboarding from '../components/planner/PlannerOnboarding';
 import PlannerTimetables from '../components/planner/PlannerTimetables';
@@ -61,6 +63,13 @@ export default function PlannerPage() {
             weak_subjects: res.profile.weak_subjects || [],
             strong_subjects: res.profile.strong_subjects || [],
             custom_requirements: res.profile.custom_requirements || '',
+            math_level: res.profile.math_level || 'standard',
+            hindi_course: res.profile.hindi_course || 'A',
+            explanation_level: res.profile.explanation_level || 'standard',
+            teaching_order: res.profile.teaching_order || 'step_by_step',
+            example_preference: res.profile.example_preference || 'theory_first',
+            target_score: res.profile.target_score || 95,
+            reminder_frequency: res.profile.reminder_frequency || 'daily',
           });
         }
       })
@@ -135,14 +144,31 @@ export default function PlannerPage() {
 
   async function handleSharePlan() {
     if (!state?.activePlan) return;
-    const url = `${window.location.origin}/api/planner/plans/${state.activePlan.id}/share`;
     try {
-      await navigator.clipboard.writeText(
-        `My TOP KARO Study Plan (${state.profile.board} Class ${state.profile.class_number} - Exam ${state.profile.target_exam_date}): ${url}`
-      );
-      notify('Shareable plan link copied to clipboard!', 'success');
-    } catch {
-      notify(`Share endpoint: ${url}`, 'info');
+      const shareData = await plannerFetch(`/api/planner/plans/${state.activePlan.id}/share`);
+      const textSummary = [
+        `TOP KARO Study Plan (${state.profile.board} Class ${state.profile.class_number} · Exam ${state.profile.target_exam_date})`,
+        shareData.title ? `Strategy: ${shareData.title}` : '',
+        shareData.roadmap?.overallStrategy || '',
+        `Explore free at: ${window.location.origin}/planner`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+      await navigator.clipboard.writeText(textSummary);
+      notify('Study plan summary copied to clipboard!', 'success');
+    } catch (err) {
+      notify(err.message || 'Could not copy plan summary.', 'error');
+    }
+  }
+
+  async function handleClearGuestData() {
+    try {
+      await plannerFetch('/api/planner/guest', { method: 'DELETE' });
+      localStorage.removeItem('topkaro_planner_guest_key');
+      notify('Cleared local & guest planner data.', 'info');
+      loadState();
+    } catch (err) {
+      notify(err.message, 'error');
     }
   }
 
@@ -180,6 +206,13 @@ export default function PlannerPage() {
               weak_subjects: newState.profile.weak_subjects || [],
               strong_subjects: newState.profile.strong_subjects || [],
               custom_requirements: newState.profile.custom_requirements || '',
+              math_level: newState.profile.math_level || 'standard',
+              hindi_course: newState.profile.hindi_course || 'A',
+              explanation_level: newState.profile.explanation_level || 'standard',
+              teaching_order: newState.profile.teaching_order || 'step_by_step',
+              example_preference: newState.profile.example_preference || 'theory_first',
+              target_score: newState.profile.target_score || 95,
+              reminder_frequency: newState.profile.reminder_frequency || 'daily',
             });
           }
         }}
@@ -254,13 +287,19 @@ export default function PlannerPage() {
             </button>
             {activePlan && (
               <>
-                <a
-                  href={`/api/planner/plans/${activePlan.id}/pdf`}
-                  download
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadAuthenticatedFile(
+                      `/api/planner/plans/${activePlan.id}/pdf`,
+                      `topkaro-study-plan-v${activePlan.version || 1}.pdf`,
+                      { 'X-Planner-Guest': getOrCreatePlannerGuestKey() }
+                    ).catch((err) => notify(err.message, 'error'))
+                  }
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-navy-900 text-xs font-bold"
                 >
                   <Download className="w-3.5 h-3.5 text-electric-600" /> Export PDF
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={handleSharePlan}
@@ -611,6 +650,26 @@ export default function PlannerPage() {
                   <option value={60}>60 min</option>
                 </select>
               </div>
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">Explanation Depth</label>
+                <select value={customForm.explanation_level || 'standard'} onChange={(e) => setCustomForm({ ...customForm, explanation_level: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 font-semibold">
+                  <option value="beginner">Beginner</option>
+                  <option value="standard">Standard CBSE</option>
+                  <option value="detailed">Detailed + Mistakes</option>
+                  <option value="advanced">Supplementary Advanced</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">Target Score (%)</label>
+                <input type="number" min={50} max={100} value={customForm.target_score || 95} onChange={(e) => setCustomForm({ ...customForm, target_score: Number(e.target.value) })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 font-semibold" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">Hindi Course / Level</label>
+                <select value={customForm.hindi_course || 'A'} onChange={(e) => setCustomForm({ ...customForm, hindi_course: e.target.value })} className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 font-semibold">
+                  <option value="A">Hindi Course A (002)</option>
+                  <option value="B">Hindi Course B (085)</option>
+                </select>
+              </div>
             </div>
 
             <div>
@@ -623,13 +682,25 @@ export default function PlannerPage() {
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={savingCustom}
-              className="px-5 py-2.5 rounded-xl bg-electric-600 hover:bg-electric-700 text-white text-xs font-bold"
-            >
-              {savingCustom ? 'Regenerating Affected Plan...' : 'Update & Save New Plan Version'}
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="submit"
+                disabled={savingCustom}
+                className="px-5 py-2.5 rounded-xl bg-electric-600 hover:bg-electric-700 text-white text-xs font-bold"
+              >
+                {savingCustom ? 'Regenerating Affected Plan...' : 'Update & Save New Plan Version'}
+              </button>
+
+              {!user && (
+                <button
+                  type="button"
+                  onClick={handleClearGuestData}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Clear Guest Planner Data
+                </button>
+              )}
+            </div>
           </form>
 
           {/* Plan Version History & Restore */}

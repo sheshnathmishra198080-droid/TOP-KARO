@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, ShieldCheck, User, UserPlus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export default function AuthPage() {
@@ -10,8 +10,14 @@ export default function AuthPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [preferredClass, setPreferredClass] = useState(10);
+  const [isMinorAccount, setIsMinorAccount] = useState(true);
+  const [guardianEmail, setGuardianEmail] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const isDevEnvironment = import.meta.env.DEV;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -21,7 +27,11 @@ export default function AuthPage() {
         const u = await login(email, password);
         navigate(u.role === 'admin' ? '/admin' : '/dashboard');
       } else {
-        await register(name, email, password, preferredClass);
+        await register(name, email, password, preferredClass, {
+          consentAccepted,
+          isMinorAccount,
+          guardianEmail,
+        });
         navigate('/dashboard');
       }
     } catch (err) {
@@ -113,20 +123,73 @@ export default function AuthPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Password</label>
+            <label htmlFor="auth-pwd" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Password</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
               <input
+                id="auth-pwd"
                 required
-                type="password"
-                minLength={6}
+                type={showPassword ? 'text' : 'password'}
+                minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimum 6 characters"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 pl-9 pr-3 py-2.5 text-sm"
+                placeholder="Min 8 chars with letters & numbers"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 pl-9 pr-10 py-2.5 text-sm"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
+
+          {mode === 'register' && (
+            <div className="space-y-3 rounded-2xl bg-slate-50 dark:bg-navy-800/70 p-3.5 text-xs">
+              <label className="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={isMinorAccount}
+                  onChange={(e) => setIsMinorAccount(e.target.checked)}
+                />
+                I am a school student under 18 (applies strict child-safety &amp; minimal-data defaults)
+              </label>
+
+              {isMinorAccount && (
+                <div>
+                  <label htmlFor="auth-guardian" className="block text-[11px] font-bold text-slate-500 mb-1">Parent / Guardian Email (Optional for consent updates)</label>
+                  <input
+                    id="auth-guardian"
+                    type="email"
+                    value={guardianEmail}
+                    onChange={(e) => setGuardianEmail(e.target.value)}
+                    placeholder="parent@example.com"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-navy-900 px-3 py-2 text-xs"
+                  />
+                </div>
+              )}
+
+              <label className="flex items-start gap-2 text-slate-600 dark:text-slate-300">
+                <input
+                  required
+                  type="checkbox"
+                  checked={consentAccepted}
+                  onChange={(e) => setConsentAccepted(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  I accept the{' '}
+                  <Link to="/privacy-policy" className="text-electric-600 dark:text-sky-400 font-bold hover:underline">
+                    Privacy &amp; DPDP Child-Safety Policy
+                  </Link>{' '}
+                  and understand I can export or delete my account anytime.
+                </span>
+              </label>
+            </div>
+          )}
 
           <button
             type="submit"
@@ -138,33 +201,21 @@ export default function AuthPage() {
           </button>
         </form>
 
-        {mode === 'login' && (
+        {mode === 'login' && isDevEnvironment && (
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center">
-              Quick Demo Credentials
+              Local Dev Student Preview
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('student@topkaro.in');
-                  setPassword('Student@123');
-                }}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-navy-800"
-              >
-                Fill Student Demo
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('admin@topkaro.in');
-                  setPassword('Admin@123');
-                }}
-                className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-500/25"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" /> Fill Admin Demo
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEmail('student@topkaro.in');
+                setPassword('Student@123');
+              }}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-navy-800"
+            >
+              Fill Dev Student Demo
+            </button>
           </div>
         )}
       </div>

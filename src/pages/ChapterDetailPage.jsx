@@ -11,31 +11,67 @@ import {
   Eye,
   FileText,
   Flag,
+  Layers,
   Lightbulb,
+  PenLine,
   Share2,
+  ShieldCheck,
+  Trash2,
+  WifiOff,
   Zap,
 } from 'lucide-react';
-import { apiFetch, MATERIAL_LABELS, REVISION_CATEGORY_LABELS } from '../lib/api';
+import { apiFetch, MATERIAL_LABELS, REVISION_CATEGORY_LABELS, VERIFICATION_BADGES } from '../lib/api';
+import { plannerFetch } from '../lib/plannerApi';
+import {
+  getOfflineChapterByPath,
+  isChapterSavedOffline,
+  removeOfflineChapter,
+  saveChapterOffline,
+} from '../lib/offline';
 import { useApp } from '../context/AppContext';
 
 export default function ChapterDetailPage() {
   const { classSlug, subjectSlug, chapterSlug } = useParams();
-  const { user, openPdf, openReportModal, toggleBookmark, isBookmarkedLocally, recordLocalRecent, notify } = useApp();
+  const {
+    user,
+    openPdf,
+    openReportModal,
+    toggleBookmark,
+    isBookmarkedLocally,
+    recordLocalRecent,
+    notify,
+    defaultExplanationLevel = 'standard',
+    isOnline = true,
+  } = useApp();
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [fromOfflineCache, setFromOfflineCache] = useState(false);
+  const [savedOffline, setSavedOffline] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [explanationLevel, setExplanationLevel] = useState(defaultExplanationLevel || 'standard');
   const [solDifficulty, setSolDifficulty] = useState('all');
   const [solExercise, setSolExercise] = useState('all');
   const [revCategory, setRevCategory] = useState('all');
   const [bookmarkedChapter, setBookmarkedChapter] = useState(false);
+  const [personalNotes, setPersonalNotes] = useState([]);
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteBody, setNoteBody] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+  const [showNoteDrawer, setShowNoteDrawer] = useState(false);
+
+  useEffect(() => {
+    setExplanationLevel(defaultExplanationLevel || 'standard');
+  }, [defaultExplanationLevel]);
 
   useEffect(() => {
     setLoading(true);
     setActiveTab('overview');
+    setFromOfflineCache(false);
     apiFetch(`/api/chapters/${classSlug}/${subjectSlug}/${chapterSlug}`)
       .then((res) => {
         setData(res);
+        setSavedOffline(isChapterSavedOffline(res.chapter.id));
         document.title = `${res.classInfo.name} ${res.subject.name}: ${res.chapter.title} | TOP KARO`;
         if (user) {
           apiFetch('/api/student/bookmarks')
@@ -49,6 +85,14 @@ export default function ChapterDetailPage() {
         } else {
           setBookmarkedChapter(isBookmarkedLocally('chapter', res.chapter.id));
         }
+        plannerFetch('/api/workspace/study-assets?assetType=note')
+          .then((assetsRes) => {
+            const matching = (assetsRes.assets || []).filter(
+              (a) => Number(a.chapter_id) === Number(res.chapter.id)
+            );
+            setPersonalNotes(matching);
+          })
+          .catch(() => setPersonalNotes([]));
         recordLocalRecent({
           title: `Ch ${res.chapter.chapter_number}: ${res.chapter.title}`,
           className: res.classInfo.name,
@@ -56,9 +100,72 @@ export default function ChapterDetailPage() {
           link: `/classes/${res.classInfo.slug}/${res.subject.slug}/${res.chapter.slug}`,
         });
       })
-      .catch(() => setData(null))
+      .catch(() => {
+        const cached = getOfflineChapterByPath(classSlug, subjectSlug, chapterSlug);
+        if (cached) {
+          setData(cached);
+          setSavedOffline(true);
+          setFromOfflineCache(true);
+          document.title = `${cached.classInfo.name} ${cached.subject.name}: ${cached.chapter.title} (Offline) | TOP KARO`;
+        } else {
+          setData(null);
+        }
+      })
       .finally(() => setLoading(false));
   }, [classSlug, subjectSlug, chapterSlug, user]);
+
+  function handleToggleOfflineSave() {
+    if (!data?.chapter?.id) return;
+    if (savedOffline) {
+      removeOfflineChapter(data.chapter.id);
+      setSavedOffline(false);
+      notify('Removed chapter from offline device cache.', 'info');
+    } else {
+      const ok = saveChapterOffline(data);
+      if (ok) {
+        setSavedOffline(true);
+        notify('Saved chapter notes, solutions & revision offline on this device!', 'success');
+      } else {
+        notify('Device storage limit reached. Remove older offline chapters first.', 'error');
+      }
+    }
+  }
+
+  async function handleSavePersonalNote(e) {
+    e.preventDefault();
+    if (!noteBody.trim() || !data?.chapter?.id) return;
+    setSavingNote(true);
+    try {
+      const res = await plannerFetch('/api/workspace/study-assets', {
+        method: 'POST',
+        body: JSON.stringify({
+          assetType: 'note',
+          subjectName: data.subject.name,
+          chapterId: data.chapter.id,
+          title: (noteTitle || `Ch ${data.chapter.chapter_number}: ${data.chapter.title} Note`).trim(),
+          content: { body: noteBody.trim() },
+        }),
+      });
+      setPersonalNotes((prev) => [res.asset, ...prev]);
+      setNoteTitle('');
+      setNoteBody('');
+      notify('Personal chapter note saved to your Study Workspace.', 'success');
+    } catch (err) {
+      notify(err.message || 'Could not save personal note.', 'error');
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  async function handleDeletePersonalNote(id) {
+    try {
+      await plannerFetch(`/api/workspace/study-assets/${id}`, { method: 'DELETE' });
+      setPersonalNotes((prev) => prev.filter((n) => n.id !== id));
+      notify('Personal note deleted.', 'info');
+    } catch (err) {
+      notify(err.message || 'Could not delete note.', 'error');
+    }
+  }
 
   if (loading) {
     return (
@@ -122,6 +229,16 @@ export default function ChapterDetailPage() {
         <span className="text-navy-900 dark:text-white">Chapter {chapter.chapter_number}: {chapter.title}</span>
       </nav>
 
+      {/* Offline cache notice */}
+      {fromOfflineCache && (
+        <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-4 flex items-center gap-3 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+          <WifiOff className="w-4 h-4 shrink-0" />
+          <span>
+            Viewing <strong>saved offline snapshot</strong> of this chapter. Online PDFs, quiz submission, and cloud notes will sync once reconnected.
+          </span>
+        </div>
+      )}
+
       {/* Chapter Header */}
       <div className="gradient-hero rounded-3xl p-6 sm:p-8 text-white space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
@@ -139,11 +256,38 @@ export default function ChapterDetailPage() {
                 </>
               )}
             </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  (VERIFICATION_BADGES[chapter.verification_status] || VERIFICATION_BADGES['VERIFICATION PENDING']).color
+                }`}
+              >
+                <ShieldCheck className="w-3 h-3" />
+                {(VERIFICATION_BADGES[chapter.verification_status] || VERIFICATION_BADGES['VERIFICATION PENDING']).label}
+              </span>
+              {classInfo.number <= 8 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-sky-100 text-[11px] font-semibold">
+                  NCERT NCF-SE Aligned (Not Centrally Prescribed CBSE Board Exam)
+                </span>
+              )}
+            </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold">{chapter.title}</h1>
             <p className="text-slate-200 text-sm sm:text-base leading-relaxed">{chapter.summary}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleOfflineSave}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                savedOffline
+                  ? 'bg-emerald-400 text-navy-950 border-emerald-400'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+              }`}
+            >
+              <WifiOff className="w-3.5 h-3.5" /> {savedOffline ? 'Saved Offline' : 'Save Offline'}
+            </button>
+
             <button
               type="button"
               onClick={async () => {
@@ -162,6 +306,14 @@ export default function ChapterDetailPage() {
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" /> {bookmarkedChapter ? 'Saved' : 'Save Chapter'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowNoteDrawer((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold"
+            >
+              <PenLine className="w-3.5 h-3.5" /> My Notes ({personalNotes.length})
             </button>
 
             <button
@@ -191,6 +343,74 @@ export default function ChapterDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Personal Chapter Notes Drawer */}
+      {showNoteDrawer && (
+        <section className="rounded-2xl bg-white dark:bg-navy-900 border border-electric-200 dark:border-slate-700 p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
+              <PenLine className="w-4 h-4 text-electric-600" /> Personal Chapter Notes
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowNoteDrawer(false)}
+              className="text-xs font-bold text-slate-500 hover:text-navy-900 dark:hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+          {isOnline ? (
+            <form onSubmit={handleSavePersonalNote} className="space-y-3">
+              <input
+                type="text"
+                value={noteTitle}
+                onChange={(e) => setNoteTitle(e.target.value)}
+                placeholder="Note heading (optional)"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm"
+              />
+              <textarea
+                rows={3}
+                value={noteBody}
+                onChange={(e) => setNoteBody(e.target.value)}
+                placeholder="Write your own summary, tough points, or formula mnemonic..."
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-sm"
+                required
+              />
+              <button
+                type="submit"
+                disabled={savingNote}
+                className="px-4 py-2 rounded-xl bg-electric-600 hover:bg-electric-700 disabled:opacity-60 text-white text-xs font-bold"
+              >
+                {savingNote ? 'Saving...' : 'Save Note'}
+              </button>
+            </form>
+          ) : (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Offline right now — reconnect to save new notes to your workspace.
+            </p>
+          )}
+          {personalNotes.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+              {personalNotes.map((n) => (
+                <div key={n.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-navy-800 border border-slate-200 dark:border-slate-700 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-xs text-navy-900 dark:text-sky-300">{n.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePersonalNote(n.id)}
+                      className="text-rose-600 hover:text-rose-700 p-1"
+                      aria-label="Delete personal note"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{n.content?.body || ''}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200 dark:border-slate-800">
@@ -224,6 +444,92 @@ export default function ChapterDetailPage() {
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-8 space-y-8">
+            {/* 4-Level Explanation Selector */}
+            {chapter.explanation_levels && Object.keys(chapter.explanation_levels).length > 0 && (() => {
+              const levelsMap = chapter.explanation_levels;
+              const activeLevelData = levelsMap[explanationLevel] || levelsMap.standard || Object.values(levelsMap)[0];
+              const levelButtons = [
+                { id: 'beginner', label: 'Beginner' },
+                { id: 'standard', label: 'Standard School' },
+                { id: 'detailed', label: 'Detailed + Mistakes' },
+                { id: 'advanced', label: 'Advanced (Supplementary)' },
+              ].filter((b) => levelsMap[b.id]);
+              return (
+                <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-xl font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
+                        <Layers className="w-5 h-5 text-electric-600" /> Concept Explanation Levels
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Choose an intuition, CBSE school, mistake-proofing, or optional enrichment view.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Explanation depth level">
+                      {levelButtons.map((btn) => (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          onClick={() => setExplanationLevel(btn.id)}
+                          aria-pressed={explanationLevel === btn.id}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                            explanationLevel === btn.id
+                              ? 'bg-electric-600 text-white'
+                              : 'bg-slate-100 dark:bg-navy-800 text-slate-700 dark:text-slate-300 hover:bg-electric-50'
+                          }`}
+                        >
+                          {btn.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {activeLevelData && (
+                    <div className="rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/80 dark:border-slate-700 p-5 space-y-3 text-sm">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-extrabold text-navy-900 dark:text-sky-300">{activeLevelData.label}</span>
+                        {activeLevelData.isSupplementary && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 text-[11px] font-bold">
+                            {activeLevelData.badge || 'SUPPLEMENTARY CONTENT'}
+                          </span>
+                        )}
+                      </div>
+                      {activeLevelData.whatItMeans && (
+                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
+                          <strong className="text-navy-900 dark:text-white">Core Idea: </strong>
+                          {activeLevelData.whatItMeans}
+                        </p>
+                      )}
+                      {activeLevelData.whyItMatters && (
+                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-navy-900 dark:text-white">Why It Matters: </strong>
+                          {activeLevelData.whyItMatters}
+                        </p>
+                      )}
+                      {activeLevelData.howItWorks && (
+                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-navy-900 dark:text-white">How to Master It: </strong>
+                          {activeLevelData.howItWorks}
+                        </p>
+                      )}
+                      {activeLevelData.realWorldUse && (
+                        <p className="text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 rounded-lg text-xs font-medium">
+                          <strong>Real-World Application: </strong>
+                          {activeLevelData.realWorldUse}
+                        </p>
+                      )}
+                      {activeLevelData.commonMistakes && (
+                        <p className="text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 rounded-lg text-xs font-medium">
+                          <strong>Common Exam Mistakes to Avoid: </strong>
+                          {activeLevelData.commonMistakes}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* SVG Educational Diagram if present */}
             {chapter.diagram_svg && (
               <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
@@ -235,14 +541,18 @@ export default function ChapterDetailPage() {
             {/* Key Definitions */}
             <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
               <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Important Definitions</h2>
-              <div className="space-y-3">
-                {chapter.key_definitions.map((def, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/70 dark:border-slate-700/60">
-                    <div className="font-bold text-navy-900 dark:text-sky-300 text-sm">{def.term}</div>
-                    <p className="text-sm text-slate-700 dark:text-slate-300 mt-1">{def.definition}</p>
-                  </div>
-                ))}
-              </div>
+              {chapter.key_definitions.length === 0 ? (
+                <p className="text-sm text-slate-500">No key definitions added for this chapter yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {chapter.key_definitions.map((def, idx) => (
+                    <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/70 dark:border-slate-700/60">
+                      <div className="font-bold text-navy-900 dark:text-sky-300 text-sm">{def.term}</div>
+                      <p className="text-sm text-slate-700 dark:text-slate-300 mt-1">{def.definition}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Formulas & Key Rules */}
@@ -299,6 +609,57 @@ export default function ChapterDetailPage() {
               >
                 <Zap className="w-4 h-4 text-amber-500" /> Quick Revision Sheet
               </button>
+              <Link
+                to="/practicals"
+                className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-50 dark:hover:bg-navy-800"
+              >
+                <BookOpen className="w-4 h-4 text-electric-600" /> Practicals &amp; Projects Hub
+              </Link>
+            </div>
+
+            {/* Content Governance & Provenance Card */}
+            <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <h3 className="font-extrabold text-navy-900 dark:text-white text-sm">Content Governance &amp; Provenance</h3>
+              </div>
+              <div
+                className={`inline-block px-2.5 py-1 rounded-lg font-bold text-[11px] ${
+                  (VERIFICATION_BADGES[chapter.verification_status] || VERIFICATION_BADGES['VERIFICATION PENDING']).color
+                }`}
+              >
+                {chapter.verification_status || 'VERIFICATION PENDING'}
+              </div>
+              <dl className="space-y-1.5 text-slate-600 dark:text-slate-400">
+                <div>
+                  <dt className="font-bold text-slate-800 dark:text-slate-200 inline">Session &amp; Version: </dt>
+                  <dd className="inline">{chapter.academic_session || '2026-27'} · v{chapter.version || '2026-27.4'}</dd>
+                </div>
+                <div>
+                  <dt className="font-bold text-slate-800 dark:text-slate-200 inline">Last Checked: </dt>
+                  <dd className="inline">{chapter.last_checked || '2026-12-14'}</dd>
+                </div>
+                {chapter.source_url && /^https?:\/\//i.test(chapter.source_url) && (
+                  <div>
+                    <dt className="font-bold text-slate-800 dark:text-slate-200 inline">Primary Reference: </dt>
+                    <dd className="inline">
+                      <a
+                        href={chapter.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-electric-600 dark:text-sky-400 underline font-semibold break-all"
+                      >
+                        {chapter.source_url}
+                      </a>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+                {classInfo.number <= 8
+                  ? 'Foundation/Middle Stage (Classes 1–8): Aligned with NCERT NCF-SE textbooks; individual schools adapt local schedules.'
+                  : 'Secondary/Senior Secondary (Classes 9–12): Mapped to CBSE official curriculum. Solutions & study guides are original unofficial aids.'}
+              </p>
             </div>
 
             {relatedChapters.length > 0 && (
@@ -332,8 +693,14 @@ export default function ChapterDetailPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {materials.map((mat) => {
-              const isExternalPortal = !mat.is_generated_pdf && !mat.file_path && mat.external_url;
+            {materials.length === 0 ? (
+              <div className="md:col-span-2 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
+                No study PDFs are attached to this chapter yet. Report a missing resource or add it via the Admin Dashboard.
+              </div>
+            ) : materials.map((mat) => {
+              const safeExtUrl = mat.external_url && /^https?:\/\//i.test(mat.external_url) ? mat.external_url : '';
+              const isExternalPortal = !mat.is_generated_pdf && !mat.file_path && safeExtUrl;
+              const matVerBadge = VERIFICATION_BADGES[mat.verification_status] || VERIFICATION_BADGES['VERIFICATION PENDING'];
               return (
                 <div
                   key={mat.id}
@@ -356,15 +723,18 @@ export default function ChapterDetailPage() {
                     </div>
                     <h3 className="font-bold text-navy-900 dark:text-white text-base">{mat.title}</h3>
                     <p className="text-xs text-slate-600 dark:text-slate-400">{mat.description}</p>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Source: {mat.source_attribution} · Updated: {mat.updated_at}
+                    <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>Source: {mat.source_attribution} · Updated: {mat.updated_at}</span>
+                      <span className={`px-2 py-0.5 rounded-md font-bold ${matVerBadge.color}`}>
+                        {mat.verification_status || 'VERIFICATION PENDING'}
+                      </span>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     {isExternalPortal ? (
                       <a
-                        href={mat.external_url}
+                        href={safeExtUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-navy-900 dark:bg-electric-600 text-white text-xs font-bold"
@@ -548,7 +918,11 @@ export default function ChapterDetailPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredRevision.map((item) => (
+            {filteredRevision.length === 0 ? (
+              <div className="md:col-span-2 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
+                No revision cards match this filter yet. Try switching to All Revision Items.
+              </div>
+            ) : filteredRevision.map((item) => (
               <div
                 key={item.id}
                 className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2"

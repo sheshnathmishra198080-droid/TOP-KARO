@@ -4,6 +4,7 @@ import path from 'node:path';
 import multer from 'multer';
 import { db, DB_PATH, UPLOADS_DIR } from '../db.js';
 import { requireAdmin } from '../auth.js';
+import { isPdfBuffer, isSafeHttpUrl, normalizeVerificationStatus } from '../security.js';
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -11,8 +12,8 @@ router.use(requireAdmin);
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
   filename: (_req, file, cb) => {
-    const safe = `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    cb(null, safe);
+    const base = path.basename(file.originalname, path.extname(file.originalname)).replace(/[^a-zA-Z0-9._-]/g, '_');
+    cb(null, `${Date.now()}-${base.slice(0, 60)}.pdf`);
   },
 });
 
@@ -20,13 +21,21 @@ const upload = multer({
   storage,
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
+    if (file.mimetype === 'application/pdf' && file.originalname.toLowerCase().endsWith('.pdf')) {
       cb(null, true);
     } else {
-      cb(new Error('Only PDF files are allowed'));
+      cb(new Error('Only genuine .pdf files with application/pdf MIME type are allowed'));
     }
   },
 });
+
+function unlinkUploadSafely(filePath) {
+  if (!filePath) return;
+  const p = path.resolve(UPLOADS_DIR, path.basename(filePath));
+  if (p.startsWith(UPLOADS_DIR) && fs.existsSync(p)) {
+    fs.unlinkSync(p);
+  }
+}
 
 function slugify(str) {
   return String(str || '')
@@ -144,45 +153,59 @@ router.post('/materials', upload.single('pdf'), (req, res) => {
     isOfficial = '0',
     externalUrl = '',
     isGeneratedPdf = '1',
+    verificationStatus = '',
   } = req.body || {};
 
   if (!chapterId || !title) {
+    if (req.file) unlinkUploadSafely(req.file.filename);
     return res.status(400).json({ error: 'chapterId and title are required' });
+  }
+  if (req.file && !isPdfBuffer(req.file.path)) {
+    unlinkUploadSafely(req.file.filename);
+    return res.status(400).json({ error: 'Uploaded file failed %PDF- signature check and was rejected.' });
+  }
+  const cleanUrl = String(externalUrl || '').trim();
+  if (cleanUrl && !isSafeHttpUrl(cleanUrl)) {
+    if (req.file) unlinkUploadSafely(req.file.filename);
+    return res.status(400).json({ error: 'External URL must begin with https:// or http://' });
   }
 
   const filePath = req.file ? req.file.filename : '';
-  const hasExternal = Boolean(externalUrl && externalUrl.trim());
+  const hasExternal = Boolean(cleanUrl);
   const genPdf = filePath || hasExternal ? 0 : isGeneratedPdf === '1' || isGeneratedPdf === true ? 1 : 0;
+  const officialFlag = isOfficial === '1' || isOfficial === true;
+  const safeVerStatus = verificationStatus
+    ? normalizeVerificationStatus(verificationStatus, officialFlag)
+    : officialFlag && hasExternal
+      ? 'VERIFIED AGAINST OFFICIAL SOURCE'
+      : 'INDEPENDENTLY CROSS-CHECKED';
 
   const info = db
     .prepare(
-      `INSERT INTO study_materials (chapter_id, material_type, title, description, source_attribution, is_official, verification_status, file_path, external_url, is_generated_pdf)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO study_materials (chapter_id, material_type, title, description, source_attribution, is_official, verification_status, file_path, external_url, source_url, is_generated_pdf)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       Number(chapterId),
       materialType,
-      title,
-      description,
-      sourceAttribution,
-      isOfficial === '1' || isOfficial === true ? 1 : 0,
-      filePath ? 'verified' : hasExternal ? 'portal_reference' : 'unofficial_curated',
+      String(title).slice(0, 200),
+      String(description).slice(0, 1000),
+      String(sourceAttribution).slice(0, 160),
+      officialFlag ? 1 : 0,
+      safeVerStatus,
       filePath,
-      externalUrl.trim(),
+      cleanUrl,
+      cleanUrl,
       genPdf
     );
 
-  res.status(201).json({ id: Number(info.lastInsertRowid), filePath });
+  res.status(201).json({ id: Number(info.lastInsertRowid), filePath, verificationStatus: safeVerStatus });
 });
 
 router.delete('/materials/:id', (req, res) => {
   const mat = db.prepare('SELECT file_path FROM study_materials WHERE id = ?').get(req.params.id);
-  if (mat?.file_path) {
-    const p = path.resolve(UPLOADS_DIR, path.basename(mat.file_path));
-    if (p.startsWith(UPLOADS_DIR) && fs.existsSync(p)) {
-      fs.unlinkSync(p);
-    }
-  }
+  if (!mat) return res.status(404).json({ error: 'Material not found' });
+  unlinkUploadSafely(mat.file_path);
   db.prepare('DELETE FROM study_materials WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -192,7 +215,7 @@ router.post('/sample-papers', upload.single('pdf'), (req, res) => {
   const {
     classId,
     subjectId,
-    academicYear = '2025-26',
+    academicYear = '2026-27',
     paperType = 'sample_paper',
     title,
     description = '',
@@ -202,34 +225,49 @@ router.post('/sample-papers', upload.single('pdf'), (req, res) => {
   } = req.body || {};
 
   if (!classId || !subjectId || !title) {
+    if (req.file) unlinkUploadSafely(req.file.filename);
     return res.status(400).json({ error: 'classId, subjectId, and title are required' });
+  }
+  if (req.file && !isPdfBuffer(req.file.path)) {
+    unlinkUploadSafely(req.file.filename);
+    return res.status(400).json({ error: 'Uploaded file failed %PDF- signature check and was rejected.' });
+  }
+  const cleanUrl = String(externalUrl || '').trim();
+  if (cleanUrl && !isSafeHttpUrl(cleanUrl)) {
+    if (req.file) unlinkUploadSafely(req.file.filename);
+    return res.status(400).json({ error: 'External URL must begin with https:// or http://' });
   }
 
   const filePath = req.file ? req.file.filename : '';
-  const genPdf = filePath || externalUrl ? 0 : 1;
+  const genPdf = filePath || cleanUrl ? 0 : 1;
+  const officialFlag = isOfficial === '1' || isOfficial === true;
 
   const info = db
     .prepare(
-      `INSERT INTO sample_papers (class_id, subject_id, academic_year, paper_type, title, description, source_attribution, is_official, file_path, external_url, is_generated_pdf)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO sample_papers (class_id, subject_id, academic_year, paper_type, title, description, source_attribution, is_official, verification_status, file_path, external_url, is_generated_pdf)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       Number(classId),
       Number(subjectId),
       academicYear,
       paperType,
-      title,
-      description,
-      sourceAttribution,
-      isOfficial === '1' || isOfficial === true ? 1 : 0,
+      String(title).slice(0, 200),
+      String(description).slice(0, 1000),
+      String(sourceAttribution).slice(0, 160),
+      officialFlag ? 1 : 0,
+      officialFlag ? 'VERIFIED AGAINST OFFICIAL SOURCE' : 'INDEPENDENTLY CROSS-CHECKED',
       filePath,
-      externalUrl.trim(),
+      cleanUrl,
       genPdf
     );
   res.status(201).json({ id: Number(info.lastInsertRowid) });
 });
 
 router.delete('/sample-papers/:id', (req, res) => {
+  const sp = db.prepare('SELECT file_path FROM sample_papers WHERE id = ?').get(req.params.id);
+  if (!sp) return res.status(404).json({ error: 'Sample paper not found' });
+  unlinkUploadSafely(sp.file_path);
   db.prepare('DELETE FROM sample_papers WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
@@ -330,12 +368,17 @@ router.delete('/questions/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// Settings, Sessions, Announcements, Feedback
+const ALLOWED_SETTINGS_KEYS = new Set(['hero_headline', 'hero_subtitle', 'tagline', 'maintenance_notice']);
+
+// Settings, Sessions, Announcements, Feedback & Verification Governance
 router.put('/settings', (req, res) => {
-  const entries = Object.entries(req.body || {});
+  const entries = Object.entries(req.body || {}).filter(([k]) => ALLOWED_SETTINGS_KEYS.has(k));
+  if (entries.length === 0) {
+    return res.status(400).json({ error: 'No permitted setting keys supplied.' });
+  }
   const stmt = db.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))");
   for (const [k, v] of entries) {
-    stmt.run(k, String(v));
+    stmt.run(k, String(v).slice(0, 500));
   }
   res.json({ ok: true });
 });
@@ -348,12 +391,60 @@ router.post('/sessions', (req, res) => {
 });
 
 router.post('/sessions/:id/activate', (req, res) => {
+  const sess = db.prepare('SELECT id, label FROM academic_sessions WHERE id = ?').get(req.params.id);
+  if (!sess) return res.status(404).json({ error: 'Academic session not found' });
   db.exec('UPDATE academic_sessions SET is_active = 0');
-  db.prepare('UPDATE academic_sessions SET is_active = 1 WHERE id = ?').run(req.params.id);
-  const sess = db.prepare('SELECT label FROM academic_sessions WHERE id = ?').get(req.params.id);
-  if (sess) {
-    db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('active_session', ?)").run(sess.label);
-  }
+  db.prepare('UPDATE academic_sessions SET is_active = 1 WHERE id = ?').run(sess.id);
+  db.prepare("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('active_session', ?)").run(sess.label);
+  res.json({ ok: true, activeSession: sess.label });
+});
+
+router.patch('/governance/:entityType/:id', (req, res) => {
+  const { entityType, id } = req.params;
+  const tableMap = {
+    chapter: 'chapters',
+    material: 'study_materials',
+    paper: 'sample_papers',
+    practical: 'practicals_catalog',
+  };
+  const table = tableMap[entityType];
+  if (!table) return res.status(400).json({ error: 'Invalid governance entityType' });
+
+  const existing = db.prepare(`SELECT id, verification_status, source_url FROM ${table} WHERE id = ?`).get(Number(id));
+  if (!existing) return res.status(404).json({ error: 'Resource not found' });
+
+  const { verificationStatus, sourceUrl = existing.source_url, note = '' } = req.body || {};
+  if (!isSafeHttpUrl(sourceUrl)) return res.status(400).json({ error: 'Invalid source URL' });
+  const nextStatus = normalizeVerificationStatus(verificationStatus);
+
+  db.prepare(
+    `UPDATE ${table} SET verification_status = ?, source_url = ?, last_checked = date('now')${table === 'chapters' ? ', reviewer_note = ?' : ''} WHERE id = ?`
+  ).run(...(table === 'chapters' ? [nextStatus, String(sourceUrl || ''), String(note || ''), existing.id] : [nextStatus, String(sourceUrl || ''), existing.id]));
+
+  db.prepare(
+    'INSERT INTO content_audit_logs (entity_type, entity_id, action, previous_status, new_status, actor_user_id, note) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(entityType, existing.id, 'verification_update', existing.verification_status || '', nextStatus, req.user.id, String(note || '').slice(0, 400));
+
+  res.json({ ok: true, verification_status: nextStatus });
+});
+
+router.get('/governance/logs', (_req, res) => {
+  const logs = db
+    .prepare(
+      `SELECT l.*, u.name AS actor_name
+       FROM content_audit_logs l
+       LEFT JOIN users u ON l.actor_user_id = u.id
+       ORDER BY l.id DESC LIMIT 60`
+    )
+    .all();
+  res.json({ logs });
+});
+
+router.delete('/users/:id', (req, res) => {
+  const targetId = Number(req.params.id);
+  if (targetId === req.user.id) return res.status(400).json({ error: 'Admin cannot delete own active account here.' });
+  const info = db.prepare('DELETE FROM users WHERE id = ?').run(targetId);
+  if (info.changes === 0) return res.status(404).json({ error: 'User not found' });
   res.json({ ok: true });
 });
 

@@ -1,0 +1,17 @@
+{
+  "name": "TOP KARO — Complete CBSE Educational Platform",
+  "short_name": "TOP KARO",
+  "description": "Free CBSE Classes 1–12 NCERT Resources, Solutions, Quizzes, Practicals, Tools, Holistic Planner & Personal AI Study Strategist.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1F3A",
+  "theme_color": "#0B1F3A",
+  "icons": [
+    {
+      "src": "/top-karo-logo.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

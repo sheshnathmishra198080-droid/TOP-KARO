@@ -35,9 +35,17 @@ export default function PdfViewerModal() {
     setPageNum(1);
     setForceInlineMobile(false);
 
+    const onKey = (e) => {
+      if (e.key === 'Escape') closePdf();
+    };
+    window.addEventListener('keydown', onKey);
+
     // Ensure loading spinner never freezes if browser handles PDF natively or skips onLoad
     const timer = setTimeout(() => setLoading(false), 1400);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [pdfModal]);
 
   if (!pdfModal) return null;

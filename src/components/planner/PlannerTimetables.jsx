@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Download, Edit3, Printer, Save } from 'lucide-react';
-import { plannerFetch } from '../../lib/plannerApi';
+import { downloadAuthenticatedFile } from '../../lib/api';
+import { getOrCreatePlannerGuestKey, plannerFetch } from '../../lib/plannerApi';
 import { useApp } from '../../context/AppContext';
 
 export default function PlannerTimetables({ activePlan, onStateUpdated }) {
@@ -60,20 +61,32 @@ export default function PlannerTimetables({ activePlan, onStateUpdated }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/planner/plans/${activePlan.id}/pdf`}
-            download
+          <button
+            type="button"
+            onClick={() =>
+              downloadAuthenticatedFile(
+                `/api/planner/plans/${activePlan.id}/pdf`,
+                `topkaro-study-plan-v${activePlan.version || 1}.pdf`,
+                { 'X-Planner-Guest': getOrCreatePlannerGuestKey() }
+              ).catch((err) => notify(err.message, 'error'))
+            }
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-navy-900 dark:bg-electric-600 text-white text-xs font-bold"
           >
             <Download className="w-3.5 h-3.5" /> Full Plan PDF
-          </a>
-          <a
-            href={`/api/planner/plans/${activePlan.id}/weekly-pdf`}
-            download
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              downloadAuthenticatedFile(
+                `/api/planner/plans/${activePlan.id}/weekly-pdf`,
+                `topkaro-weekly-schedule-v${activePlan.version || 1}.pdf`,
+                { 'X-Planner-Guest': getOrCreatePlannerGuestKey() }
+              ).catch((err) => notify(err.message, 'error'))
+            }
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold"
           >
             <Download className="w-3.5 h-3.5" /> Weekly PDF
-          </a>
+          </button>
           <button
             type="button"
             onClick={() => window.print()}

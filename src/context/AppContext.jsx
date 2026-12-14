@@ -4,10 +4,15 @@ import { apiFetch, getToken, setToken } from '../lib/api';
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
-  const [darkMode, setDarkMode] = useState(() => {
-    const saved = localStorage.getItem('topkaro_theme');
-    return saved === 'dark';
-  });
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('topkaro_theme') === 'dark');
+  const [largeFont, setLargeFont] = useState(() => localStorage.getItem('topkaro_font') === 'large');
+  const [reducedMotion, setReducedMotion] = useState(() => localStorage.getItem('topkaro_reduced_motion') === '1');
+  const [defaultExplanationLevel, setDefaultExplanationLevel] = useState(
+    () => localStorage.getItem('topkaro_explanation_level') || 'standard'
+  );
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [activeSession, setActiveSession] = useState(() => localStorage.getItem('topkaro_session') || '2026-27');
+  const [sessions, setSessions] = useState([{ id: 1, label: '2026-27', is_active: 1 }]);
 
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -35,6 +40,40 @@ export function AppProvider({ children }) {
     document.documentElement.classList.toggle('dark', darkMode);
     localStorage.setItem('topkaro_theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('text-scale-large', largeFont);
+    localStorage.setItem('topkaro_font', largeFont ? 'large' : 'normal');
+  }, [largeFont]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('reduce-motion', reducedMotion);
+    localStorage.setItem('topkaro_reduced_motion', reducedMotion ? '1' : '0');
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    localStorage.setItem('topkaro_explanation_level', defaultExplanationLevel);
+  }, [defaultExplanationLevel]);
+
+  useEffect(() => {
+    localStorage.setItem('topkaro_session', activeSession);
+  }, [activeSession]);
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    apiFetch('/api/sessions')
+      .then((res) => {
+        if (res?.sessions?.length) setSessions(res.sessions);
+      })
+      .catch(() => {});
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     const token = getToken();
@@ -80,10 +119,18 @@ export function AppProvider({ children }) {
     return res.user;
   }
 
-  async function register(name, email, password, preferredClass) {
+  async function register(name, email, password, preferredClass, extra = {}) {
     const res = await apiFetch('/api/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ name, email, password, preferredClass }),
+      body: JSON.stringify({
+        name,
+        email,
+        password,
+        preferredClass,
+        consentAccepted: Boolean(extra.consentAccepted),
+        isMinorAccount: extra.isMinorAccount !== false,
+        guardianEmail: extra.guardianEmail || '',
+      }),
     });
     setToken(res.token);
     setUser(res.user);
@@ -144,6 +191,16 @@ export function AppProvider({ children }) {
       value={{
         darkMode,
         toggleDarkMode: () => setDarkMode((d) => !d),
+        largeFont,
+        toggleLargeFont: () => setLargeFont((v) => !v),
+        reducedMotion,
+        toggleReducedMotion: () => setReducedMotion((v) => !v),
+        defaultExplanationLevel,
+        setDefaultExplanationLevel,
+        isOnline,
+        activeSession,
+        setActiveSession,
+        sessions,
         user,
         setUser,
         authLoading,

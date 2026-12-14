@@ -9,16 +9,21 @@ export default function ClassDetailPage() {
   const { openPdf } = useApp();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [streamFilter, setStreamFilter] = useState('All');
 
   useEffect(() => {
     setLoading(true);
+    setError('');
     apiFetch(`/api/classes/${classSlug}`)
       .then((res) => {
         setData(res);
         document.title = `${res.classInfo.name} CBSE Subjects & Study Material | TOP KARO`;
       })
-      .catch(() => setData(null))
+      .catch((err) => {
+        setError(err.message || 'Class could not be loaded.');
+        setData(null);
+      })
       .finally(() => setLoading(false));
   }, [classSlug]);
 
@@ -38,7 +43,7 @@ export default function ClassDetailPage() {
   if (!data) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
-        <h1 className="text-2xl font-bold">Class not found</h1>
+        <h1 className="text-2xl font-bold">{error || 'Class not found'}</h1>
         <Link to="/classes" className="inline-block px-5 py-2.5 rounded-xl bg-electric-600 text-white font-semibold text-sm">
           Back to Classes 1–12
         </Link>
@@ -174,7 +179,7 @@ export default function ClassDetailPage() {
                   <h3 className="font-bold text-navy-900 dark:text-white text-sm mt-1">{sp.title}</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{sp.source_attribution}</p>
                 </div>
-                {sp.external_url && !sp.is_generated_pdf ? (
+                {sp.external_url && /^https?:\/\//i.test(sp.external_url) && !sp.is_generated_pdf ? (
                   <a
                     href={sp.external_url}
                     target="_blank"

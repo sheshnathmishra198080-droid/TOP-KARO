@@ -12,7 +12,14 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { apiFetch, getToken, MATERIAL_LABELS, PAPER_TYPE_LABELS, REVISION_CATEGORY_LABELS } from '../lib/api';
+import {
+  apiFetch,
+  downloadAuthenticatedFile,
+  MATERIAL_LABELS,
+  PAPER_TYPE_LABELS,
+  REVISION_CATEGORY_LABELS,
+  VERIFICATION_BADGES,
+} from '../lib/api';
 import { useApp } from '../context/AppContext';
 
 export default function AdminDashboardPage() {
@@ -25,6 +32,14 @@ export default function AdminDashboardPage() {
   const [selectedSubjectSlug, setSelectedSubjectSlug] = useState('science');
   const [subjectChapters, setSubjectChapters] = useState([]);
   const [selectedChapterId, setSelectedChapterId] = useState('');
+  const [activeChapterBundle, setActiveChapterBundle] = useState(null);
+  const [classSamplePapers, setClassSamplePapers] = useState([]);
+  const [governanceLogs, setGovernanceLogs] = useState([]);
+  const [govForm, setGovForm] = useState({
+    verificationStatus: 'INDEPENDENTLY CROSS-CHECKED',
+    sourceUrl: 'https://ncert.nic.in/textbook.php',
+    note: '',
+  });
   const [quizzes, setQuizzes] = useState([]);
   const [selectedQuizId, setSelectedQuizId] = useState('');
   const [quizQuestions, setQuizQuestions] = useState([]);
@@ -90,16 +105,51 @@ export default function AdminDashboardPage() {
   }
 
   function loadClasses() {
-    apiFetch('/api/classes').then((res) => setClasses(res.classes || []));
+    apiFetch('/api/classes')
+      .then((res) => setClasses(res.classes || []))
+      .catch((err) => notify(err.message, 'error'));
   }
 
   function loadQuizzes() {
-    apiFetch('/api/quizzes').then((res) => {
-      setQuizzes(res.quizzes || []);
-      if (res.quizzes?.length > 0 && !selectedQuizId) {
-        setSelectedQuizId(String(res.quizzes[0].id));
-      }
-    });
+    apiFetch('/api/quizzes')
+      .then((res) => {
+        setQuizzes(res.quizzes || []);
+        if (res.quizzes?.length > 0 && !selectedQuizId) {
+          setSelectedQuizId(String(res.quizzes[0].id));
+        }
+      })
+      .catch((err) => notify(err.message, 'error'));
+  }
+
+  function loadGovernanceLogs() {
+    apiFetch('/api/admin/governance/logs')
+      .then((res) => setGovernanceLogs(res.logs || []))
+      .catch((err) => notify(err.message, 'error'));
+  }
+
+  function loadClassSamplePapers(clsNum) {
+    if (!clsNum) return;
+    apiFetch(`/api/sample-papers?classNumber=${clsNum}`)
+      .then((res) => setClassSamplePapers(res.papers || []))
+      .catch(() => setClassSamplePapers([]));
+  }
+
+  function loadChapterBundleById(chapId, chList = subjectChapters) {
+    const chObj = chList.find((c) => String(c.id) === String(chapId));
+    if (!chObj || !selectedClassSlug || !selectedSubjectSlug) {
+      setActiveChapterBundle(null);
+      return;
+    }
+    apiFetch(`/api/chapters/${selectedClassSlug}/${selectedSubjectSlug}/${chObj.slug}`)
+      .then((res) => {
+        setActiveChapterBundle(res);
+        setGovForm({
+          verificationStatus: res.chapter?.verification_status || 'VERIFICATION PENDING',
+          sourceUrl: res.chapter?.source_url || 'https://ncert.nic.in/textbook.php',
+          note: res.chapter?.reviewer_note || '',
+        });
+      })
+      .catch(() => setActiveChapterBundle(null));
   }
 
   useEffect(() => {
@@ -108,18 +158,22 @@ export default function AdminDashboardPage() {
       loadOverview();
       loadClasses();
       loadQuizzes();
+      loadGovernanceLogs();
     }
   }, [user]);
 
   useEffect(() => {
     if (!selectedClassSlug) return;
-    apiFetch(`/api/classes/${selectedClassSlug}`).then((res) => {
-      const subs = res.subjects || [];
-      setClassSubjects(subs);
-      if (subs.length > 0 && !subs.some((s) => s.slug === selectedSubjectSlug)) {
-        setSelectedSubjectSlug(subs[0].slug);
-      }
-    });
+    apiFetch(`/api/classes/${selectedClassSlug}`)
+      .then((res) => {
+        const subs = res.subjects || [];
+        setClassSubjects(subs);
+        if (subs.length > 0 && !subs.some((s) => s.slug === selectedSubjectSlug)) {
+          setSelectedSubjectSlug(subs[0].slug);
+        }
+        if (res.classInfo?.number) loadClassSamplePapers(res.classInfo.number);
+      })
+      .catch((err) => notify(err.message, 'error'));
   }, [selectedClassSlug]);
 
   useEffect(() => {
@@ -128,15 +182,32 @@ export default function AdminDashboardPage() {
       .then((res) => {
         const chs = res.chapters || [];
         setSubjectChapters(chs);
-        if (chs.length > 0) setSelectedChapterId(String(chs[0].id));
-        else setSelectedChapterId('');
+        if (chs.length > 0) {
+          const firstId = String(chs[0].id);
+          setSelectedChapterId(firstId);
+          loadChapterBundleById(firstId, chs);
+        } else {
+          setSelectedChapterId('');
+          setActiveChapterBundle(null);
+        }
       })
-      .catch(() => setSubjectChapters([]));
+      .catch(() => {
+        setSubjectChapters([]);
+        setActiveChapterBundle(null);
+      });
   }, [selectedClassSlug, selectedSubjectSlug]);
 
   useEffect(() => {
+    if (selectedChapterId && subjectChapters.length > 0) {
+      loadChapterBundleById(selectedChapterId, subjectChapters);
+    }
+  }, [selectedChapterId]);
+
+  useEffect(() => {
     if (!selectedQuizId || user?.role !== 'admin') return;
-    apiFetch(`/api/admin/quizzes/${selectedQuizId}/questions`).then((res) => setQuizQuestions(res.questions || []));
+    apiFetch(`/api/admin/quizzes/${selectedQuizId}/questions`)
+      .then((res) => setQuizQuestions(res.questions || []))
+      .catch((err) => notify(err.message, 'error'));
   }, [selectedQuizId, user]);
 
   if (authLoading) return <div className="p-12 text-center">Loading...</div>;
@@ -164,11 +235,15 @@ export default function AdminDashboardPage() {
   }
 
   async function handleDeleteSubject(id) {
-    await apiFetch(`/api/admin/subjects/${id}`, { method: 'DELETE' });
-    notify('Subject removed.', 'info');
-    const res = await apiFetch(`/api/classes/${selectedClassSlug}`);
-    setClassSubjects(res.subjects || []);
-    loadOverview();
+    try {
+      await apiFetch(`/api/admin/subjects/${id}`, { method: 'DELETE' });
+      notify('Subject removed.', 'info');
+      const res = await apiFetch(`/api/classes/${selectedClassSlug}`);
+      setClassSubjects(res.subjects || []);
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
   }
 
   async function handleAddChapter(e) {
@@ -190,11 +265,15 @@ export default function AdminDashboardPage() {
   }
 
   async function handleDeleteChapter(id) {
-    await apiFetch(`/api/admin/chapters/${id}`, { method: 'DELETE' });
-    notify('Chapter deleted.', 'info');
-    const res = await apiFetch(`/api/subjects/${selectedClassSlug}/${selectedSubjectSlug}`);
-    setSubjectChapters(res.chapters || []);
-    loadOverview();
+    try {
+      await apiFetch(`/api/admin/chapters/${id}`, { method: 'DELETE' });
+      notify('Chapter deleted.', 'info');
+      const res = await apiFetch(`/api/subjects/${selectedClassSlug}/${selectedSubjectSlug}`);
+      setSubjectChapters(res.chapters || []);
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
   }
 
   async function handleUploadMaterial(e) {
@@ -213,6 +292,7 @@ export default function AdminDashboardPage() {
       await apiFetch('/api/admin/materials', { method: 'POST', body: fd });
       notify('Study material / PDF saved!', 'success');
       setMatForm({ ...matForm, title: '', description: '', externalUrl: '', file: null });
+      loadChapterBundleById(selectedChapterId);
       loadOverview();
     } catch (err) {
       notify(err.message, 'error');
@@ -237,6 +317,7 @@ export default function AdminDashboardPage() {
       await apiFetch('/api/admin/sample-papers', { method: 'POST', body: fd });
       notify('Sample paper published!', 'success');
       setPaperForm({ ...paperForm, title: '', description: '', externalUrl: '', file: null });
+      loadClassSamplePapers(currentClassObj.number);
       loadOverview();
     } catch (err) {
       notify(err.message, 'error');
@@ -265,6 +346,7 @@ export default function AdminDashboardPage() {
       });
       notify('NCERT Solution added!', 'success');
       setSolForm({ ...solForm, questionText: '', stepsText: '', finalAnswer: '' });
+      loadChapterBundleById(selectedChapterId);
       loadOverview();
     } catch (err) {
       notify(err.message, 'error');
@@ -281,6 +363,7 @@ export default function AdminDashboardPage() {
       });
       notify('Quick Revision item added!', 'success');
       setRevForm({ ...revForm, prompt: '', answer: '' });
+      loadChapterBundleById(selectedChapterId);
       loadOverview();
     } catch (err) {
       notify(err.message, 'error');
@@ -304,6 +387,76 @@ export default function AdminDashboardPage() {
     }
   }
 
+  async function handleDeleteMaterial(id) {
+    try {
+      await apiFetch(`/api/admin/materials/${id}`, { method: 'DELETE' });
+      notify('Study material deleted.', 'info');
+      loadChapterBundleById(selectedChapterId);
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleDeleteSamplePaper(id) {
+    try {
+      await apiFetch(`/api/admin/sample-papers/${id}`, { method: 'DELETE' });
+      notify('Sample paper deleted.', 'info');
+      if (currentClassObj?.number) loadClassSamplePapers(currentClassObj.number);
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleDeleteSolution(id) {
+    try {
+      await apiFetch(`/api/admin/solutions/${id}`, { method: 'DELETE' });
+      notify('Solution removed.', 'info');
+      loadChapterBundleById(selectedChapterId);
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleDeleteRevision(id) {
+    try {
+      await apiFetch(`/api/admin/revision/${id}`, { method: 'DELETE' });
+      notify('Revision card removed.', 'info');
+      loadChapterBundleById(selectedChapterId);
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleDeleteUser(id) {
+    try {
+      await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+      notify('Account deleted.', 'info');
+      loadOverview();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  async function handleUpdateGovernance(e) {
+    e.preventDefault();
+    if (!selectedChapterId) return notify('Select a chapter first.', 'error');
+    try {
+      await apiFetch(`/api/admin/governance/chapter/${selectedChapterId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(govForm),
+      });
+      notify('Chapter verification status & audit log updated!', 'success');
+      loadChapterBundleById(selectedChapterId);
+      loadGovernanceLogs();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
   async function handleAddQuestion(e) {
     e.preventDefault();
     if (!selectedQuizId) return;
@@ -311,7 +464,7 @@ export default function AdminDashboardPage() {
       const options =
         newQ.questionType === 'true_false'
           ? ['True', 'False']
-          : newQ.questionType === 'mcq'
+          : newQ.questionType === 'mcq' || newQ.questionType === 'match_following'
           ? newQ.optionsCsv.split(',').map((s) => s.trim()).filter(Boolean)
           : [];
       await apiFetch(`/api/admin/quizzes/${selectedQuizId}/questions`, {
@@ -342,6 +495,7 @@ export default function AdminDashboardPage() {
     { id: 'materials', label: 'PDFs & Sample Papers', icon: FileUp },
     { id: 'solutions', label: 'Solutions & Quick Revision', icon: CheckCircle2 },
     { id: 'quizzes', label: 'Quizzes & Questions', icon: ClipboardCheck },
+    { id: 'governance', label: 'Content Governance & Audit', icon: ShieldCheck },
     { id: 'site', label: 'Site, Sessions & Reports', icon: Settings },
   ];
 
@@ -354,16 +508,22 @@ export default function AdminDashboardPage() {
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">TOP KARO Admin Dashboard</h1>
           <p className="text-slate-200 text-xs sm:text-sm">
-            Manage CBSE curriculum, PDF uploads, solutions, quick revision, quizzes, announcements, and reports.
+            Manage CBSE curriculum, PDF uploads, solutions, quick revision, quizzes, governance verification, and reports.
           </p>
         </div>
 
-        <a
-          href={`/api/admin/backup?token=${encodeURIComponent(getToken())}`}
+        <button
+          type="button"
+          onClick={() =>
+            downloadAuthenticatedFile(
+              '/api/admin/backup',
+              `topkaro-backup-${new Date().toISOString().slice(0, 10)}.db`
+            ).catch((err) => notify(err.message, 'error'))
+          }
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-navy-900 font-bold text-xs hover:bg-slate-100"
         >
           <Database className="w-4 h-4 text-electric-600" /> Download SQLite Backup
-        </a>
+        </button>
       </div>
 
       {/* Tabs */}
@@ -388,7 +548,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Target Class/Subject/Chapter Selector Bar for Content Tabs */}
-      {['curriculum', 'materials', 'solutions', 'quizzes'].includes(tab) && (
+      {['curriculum', 'materials', 'solutions', 'quizzes', 'governance'].includes(tab) && (
         <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Target Class</label>
@@ -467,7 +627,8 @@ export default function AdminDashboardPage() {
                     <th className="py-2 pr-4">Email</th>
                     <th className="py-2 pr-4">Role</th>
                     <th className="py-2 pr-4">Class</th>
-                    <th className="py-2">Joined</th>
+                    <th className="py-2 pr-4">Joined</th>
+                    <th className="py-2">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -477,7 +638,19 @@ export default function AdminDashboardPage() {
                       <td className="py-2 pr-4">{u.email}</td>
                       <td className="py-2 pr-4 uppercase font-bold text-electric-600">{u.role}</td>
                       <td className="py-2 pr-4">Class {u.preferred_class}</td>
-                      <td className="py-2 text-slate-500">{u.created_at}</td>
+                      <td className="py-2 pr-4 text-slate-500">{u.created_at}</td>
+                      <td className="py-2">
+                        {u.id !== user.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(u.id)}
+                            className="text-rose-500 hover:text-rose-700 p-1"
+                            title="Delete student account"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -673,6 +846,41 @@ export default function AdminDashboardPage() {
               Publish Sample Paper
             </button>
           </form>
+
+          {/* Existing Chapter PDFs & Class Sample Papers Lists */}
+          <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h3 className="font-extrabold text-sm">Chapter Study PDFs ({activeChapterBundle?.materials?.length || 0})</h3>
+            <div className="max-h-60 overflow-y-auto space-y-2">
+              {(activeChapterBundle?.materials || []).map((m) => (
+                <div key={m.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-navy-800 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold truncate">{m.title}</div>
+                    <div className="text-[11px] text-slate-500">{MATERIAL_LABELS[m.material_type] || m.material_type} · {m.verification_status}</div>
+                  </div>
+                  <button type="button" onClick={() => handleDeleteMaterial(m.id)} className="text-rose-500 hover:text-rose-700 p-1 shrink-0" title="Delete PDF resource">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h3 className="font-extrabold text-sm">{currentClassObj?.name} Sample &amp; Board Papers ({classSamplePapers.length})</h3>
+            <div className="max-h-60 overflow-y-auto space-y-2">
+              {classSamplePapers.map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-navy-800 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold truncate">{p.title}</div>
+                    <div className="text-[11px] text-slate-500">{p.academic_year} · {PAPER_TYPE_LABELS[p.paper_type] || p.paper_type}</div>
+                  </div>
+                  <button type="button" onClick={() => handleDeleteSamplePaper(p.id)} className="text-rose-500 hover:text-rose-700 p-1 shrink-0" title="Delete sample paper">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -763,6 +971,41 @@ export default function AdminDashboardPage() {
               Add Quick Revision Card
             </button>
           </form>
+
+          {/* Existing Chapter Solutions & Revision Items */}
+          <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h3 className="font-extrabold text-sm">Chapter Solutions ({activeChapterBundle?.solutions?.length || 0})</h3>
+            <div className="max-h-60 overflow-y-auto space-y-2">
+              {(activeChapterBundle?.solutions || []).map((sol) => (
+                <div key={sol.id} className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-navy-800 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-electric-600">{sol.exercise_name} · {sol.question_number} ({sol.difficulty})</div>
+                    <div className="truncate font-semibold">{sol.question_text}</div>
+                  </div>
+                  <button type="button" onClick={() => handleDeleteSolution(sol.id)} className="text-rose-500 hover:text-rose-700 p-1 shrink-0">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h3 className="font-extrabold text-sm">Chapter Revision Cards ({activeChapterBundle?.revisionItems?.length || 0})</h3>
+            <div className="max-h-60 overflow-y-auto space-y-2">
+              {(activeChapterBundle?.revisionItems || []).map((rev) => (
+                <div key={rev.id} className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-navy-800 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-amber-600">{REVISION_CATEGORY_LABELS[rev.category] || rev.category}</div>
+                    <div className="truncate font-semibold">{rev.prompt}</div>
+                  </div>
+                  <button type="button" onClick={() => handleDeleteRevision(rev.id)} className="text-rose-500 hover:text-rose-700 p-1 shrink-0">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
@@ -806,6 +1049,7 @@ export default function AdminDashboardPage() {
                   <option value="true_false">True/False</option>
                   <option value="fill_blank">Fill Blank</option>
                   <option value="one_word">One Word</option>
+                  <option value="match_following">Match Following</option>
                   <option value="numerical">Numerical</option>
                 </select>
                 <select
@@ -835,7 +1079,7 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setNewQ({ ...newQ, questionText: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 text-sm"
               />
-              {newQ.questionType === 'mcq' && (
+              {(newQ.questionType === 'mcq' || newQ.questionType === 'match_following') && (
                 <input
                   required
                   placeholder="Options (comma-separated, e.g. Opt1, Opt2, Opt3, Opt4)"
@@ -875,9 +1119,13 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      await apiFetch(`/api/admin/questions/${qq.id}`, { method: 'DELETE' });
-                      setQuizQuestions((prev) => prev.filter((item) => item.id !== qq.id));
-                      notify('Question removed.', 'info');
+                      try {
+                        await apiFetch(`/api/admin/questions/${qq.id}`, { method: 'DELETE' });
+                        setQuizQuestions((prev) => prev.filter((item) => item.id !== qq.id));
+                        notify('Question removed.', 'info');
+                      } catch (err) {
+                        notify(err.message, 'error');
+                      }
                     }}
                     className="text-rose-500 hover:text-rose-700 shrink-0"
                   >
@@ -890,15 +1138,94 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 6: SITE, SESSIONS & REPORTS */}
+      {/* TAB 6: CONTENT GOVERNANCE & AUDIT LOGS */}
+      {tab === 'governance' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form onSubmit={handleUpdateGovernance} className="lg:col-span-5 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <h2 className="font-extrabold text-base flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-600" /> Double-Verification Status Review
+            </h2>
+            <p className="text-xs text-slate-500">
+              Update verification provenance for <strong>{activeChapterBundle?.chapter?.title || 'Select a chapter above'}</strong>. Every update is logged permanently in the audit log.
+            </p>
+            <div>
+              <label className="block text-xs font-bold mb-1">Verification Classification</label>
+              <select
+                value={govForm.verificationStatus}
+                onChange={(e) => setGovForm({ ...govForm, verificationStatus: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 text-xs font-bold"
+              >
+                {Object.keys(VERIFICATION_BADGES).filter((k) => k !== 'SUPPLEMENTARY_CONTENT').map((statusKey) => (
+                  <option key={statusKey} value={statusKey}>{statusKey}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Verified Primary Source URL (HTTPS/HTTP)</label>
+              <input
+                type="url"
+                value={govForm.sourceUrl}
+                onChange={(e) => setGovForm({ ...govForm, sourceUrl: e.target.value })}
+                placeholder="https://ncert.nic.in/textbook.php"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">Reviewer Cross-Check Note</label>
+              <textarea
+                rows={3}
+                value={govForm.note}
+                onChange={(e) => setGovForm({ ...govForm, note: e.target.value })}
+                placeholder="e.g. Checked rationalised 2026-27 NCERT syllabus PDF & CBSE sample scheme."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2 text-sm"
+              />
+            </div>
+            <button type="submit" className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Update Governance Status &amp; Log Audit Entry
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h2 className="font-extrabold text-base">Content Governance Audit Trail ({governanceLogs.length})</h2>
+            {governanceLogs.length === 0 ? (
+              <p className="text-xs text-slate-500">No review actions recorded yet.</p>
+            ) : (
+              <div className="max-h-96 overflow-y-auto space-y-2">
+                {governanceLogs.map((log) => (
+                  <div key={log.id} className="p-3 rounded-xl bg-slate-50 dark:bg-navy-800 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-bold uppercase text-electric-600">
+                        {log.entity_type} #{log.entity_id} · {log.action}
+                      </span>
+                      <span className="text-[11px] text-slate-500">{log.created_at}</span>
+                    </div>
+                    <div className="text-slate-700 dark:text-slate-300">
+                      <span className="line-through text-slate-400 mr-1.5">{log.previous_status}</span> →{' '}
+                      <strong className="text-emerald-700 dark:text-emerald-300">{log.new_status}</strong>
+                    </div>
+                    {log.note && <div className="text-slate-600 dark:text-slate-400">Note: {log.note}</div>}
+                    <div className="text-[10px] text-slate-400">Reviewer: {log.actor_name || 'Admin'}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: SITE, SESSIONS & REPORTS */}
       {tab === 'site' && overview && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="space-y-6">
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await apiFetch('/api/admin/settings', { method: 'PUT', body: JSON.stringify(siteForm) });
-                notify('Homepage content updated!', 'success');
+                try {
+                  await apiFetch('/api/admin/settings', { method: 'PUT', body: JSON.stringify(siteForm) });
+                  notify('Homepage content updated!', 'success');
+                } catch (err) {
+                  notify(err.message, 'error');
+                }
               }}
               className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3"
             >
@@ -934,9 +1261,13 @@ export default function AdminDashboardPage() {
                   type="button"
                   onClick={async () => {
                     if (!newSession) return;
-                    await apiFetch('/api/admin/sessions', { method: 'POST', body: JSON.stringify({ label: newSession }) });
-                    setNewSession('');
-                    loadOverview();
+                    try {
+                      await apiFetch('/api/admin/sessions', { method: 'POST', body: JSON.stringify({ label: newSession }) });
+                      setNewSession('');
+                      loadOverview();
+                    } catch (err) {
+                      notify(err.message, 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold"
                 >
@@ -953,8 +1284,12 @@ export default function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={async () => {
-                          await apiFetch(`/api/admin/sessions/${s.id}/activate`, { method: 'POST' });
-                          loadOverview();
+                          try {
+                            await apiFetch(`/api/admin/sessions/${s.id}/activate`, { method: 'POST' });
+                            loadOverview();
+                          } catch (err) {
+                            notify(err.message, 'error');
+                          }
                         }}
                         className="text-electric-600 hover:underline"
                       >
@@ -986,9 +1321,13 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={async () => {
-                    await apiFetch('/api/admin/announcements', { method: 'POST', body: JSON.stringify(newAnnouncement) });
-                    setNewAnnouncement({ title: '', content: '', category: 'Curriculum' });
-                    loadOverview();
+                    try {
+                      await apiFetch('/api/admin/announcements', { method: 'POST', body: JSON.stringify(newAnnouncement) });
+                      setNewAnnouncement({ title: '', content: '', category: 'Curriculum' });
+                      loadOverview();
+                    } catch (err) {
+                      notify(err.message, 'error');
+                    }
                   }}
                   className="px-4 py-2 rounded-xl bg-electric-600 text-white text-xs font-bold"
                 >
@@ -1005,8 +1344,12 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await apiFetch(`/api/admin/announcements/${a.id}`, { method: 'DELETE' });
-                        loadOverview();
+                        try {
+                          await apiFetch(`/api/admin/announcements/${a.id}`, { method: 'DELETE' });
+                          loadOverview();
+                        } catch (err) {
+                          notify(err.message, 'error');
+                        }
                       }}
                       className="text-rose-500 ml-2"
                     >
@@ -1031,11 +1374,15 @@ export default function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={async () => {
-                              await apiFetch(`/api/admin/feedback/${rep.id}`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ status: 'resolved' }),
-                              });
-                              loadOverview();
+                              try {
+                                await apiFetch(`/api/admin/feedback/${rep.id}`, {
+                                  method: 'PATCH',
+                                  body: JSON.stringify({ status: 'resolved' }),
+                                });
+                                loadOverview();
+                              } catch (err) {
+                                notify(err.message, 'error');
+                              }
                             }}
                             className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold"
                           >

@@ -1968,4 +1968,55 @@ export const SAMPLE_PAPERS_DATA = [
     external_url: 'https://cbseacademic.nic.in/SQP_CLASSXII_2024-25.html',
     questions: [],
   },
+  {
+    classNumber: 10,
+    subjectSlug: 'mathematics-basic',
+    academic_year: '2026-27',
+    paper_type: 'sample_paper',
+    title: 'Class 10 Mathematics Basic (241) Board 2027 Pattern Sample Paper',
+    description: 'Dedicated Mathematics Basic (241) 80-Mark blueprint (75% Remembering & Understanding focus — kept strictly separate from Standard 041).',
+    source_attribution: 'TOP KARO Practice Paper (Unofficial, Code 241 Aligned)',
+    is_official: 0,
+    is_generated_pdf: 1,
+    questions: [
+      { section: 'Section A — Direct Formula & Foundational MCQs', questions: [
+        { no: 1, marks: 1, question: 'Find the HCF of 24 and 36 using prime factorisation.', hint_or_answer: '24 = 2³ × 3; 36 = 2² × 3² ⇒ HCF = 2² × 3 = 12.' },
+        { no: 2, marks: 2, question: 'Find the distance between points A(2, 3) and B(6, 6).', hint_or_answer: '√((6−2)² + (6−3)²) = √(16 + 9) = 5 units.' },
+      ]},
+    ],
+  },
+  {
+    classNumber: 10,
+    subjectSlug: 'hindi-course-b',
+    academic_year: '2026-27',
+    paper_type: 'practice_paper',
+    title: 'Class 10 Hindi Course B (085 — Sparsh & Sanchayan) Board 2027 Practice Paper',
+    description: '80-Mark Course B pattern paper covering Sparsh Bhag-2, Sanchayan Bhag-2, Vyakaran & Lekhan Kaushal.',
+    source_attribution: 'TOP KARO Practice Paper (Unofficial, Code 085)',
+    is_official: 0,
+    is_generated_pdf: 1,
+    questions: [
+      { section: 'Sparsh-2 & Sanchayan-2 Expected Questions', questions: [
+        { no: 1, marks: 2, question: 'कबीर के अनुसार कैसी वाणी बोलनी चाहिए और क्यों?', hint_or_answer: 'ऐसी मधुर व अहंकार-रहित वाणी बोलनी चाहिए जिससे सुनने वाले को सुख मिले और स्वयं का मन भी शीतल रहे।' },
+        { no: 2, marks: 3, question: 'हरिहर काका की ज़मीन पर किस-किस की नज़र थी और उन्हें किस प्रकार बचाया गया?', hint_or_answer: 'महंत व भाइयों की स्वार्थी नज़र थी; अंततः पुलिस सुरक्षा में हरिहर काका स्वतंत्र रूप से रहने लगे।' },
+      ]},
+    ],
+  },
+  {
+    classNumber: 10,
+    subjectSlug: 'artificial-intelligence',
+    academic_year: '2026-27',
+    paper_type: 'practice_paper',
+    title: 'Class 10 Artificial Intelligence (417) Board 2027 Pattern Paper',
+    description: '50-Mark CBSE Skill Subject AI (417) practice set covering Employability Skills II + AI Project Cycle, Modeling, Evaluation, CV & NLP.',
+    source_attribution: 'TOP KARO Skill Education Practice Set (Unofficial, Code 417)',
+    is_official: 0,
+    is_generated_pdf: 1,
+    questions: [
+      { section: 'AI Theory, Evaluation & NLP', questions: [
+        { no: 1, marks: 2, question: 'Explain Precision vs Recall in Confusion Matrix evaluation with a medical-screening example.', hint_or_answer: 'Precision = TP/(TP+FP); Recall = TP/(TP+FN). Missing a sick patient makes False Negative critical, demanding high Recall.' },
+        { no: 2, marks: 2, question: 'What is Text Normalisation in NLP? Name two common steps.', hint_or_answer: 'Cleaning raw text into uniform tokens using Sentence Segmentation, Tokenisation, Stopword removal, Stemming & Lemmatisation.' },
+      ]},
+    ],
+  },
 ];

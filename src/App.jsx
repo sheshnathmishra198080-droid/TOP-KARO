@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
-import { AppProvider } from './context/AppContext';
+import { WifiOff } from 'lucide-react';
+import { AppProvider, useApp } from './context/AppContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import PdfViewerModal from './components/PdfViewerModal';
@@ -15,6 +16,10 @@ import QuickRevisionPage from './pages/QuickRevisionPage';
 import QuizzesPage from './pages/QuizzesPage';
 import QuizPlayPage from './pages/QuizPlayPage';
 import SamplePapersPage from './pages/SamplePapersPage';
+import PracticalsPage from './pages/PracticalsPage';
+import HolisticPage from './pages/HolisticPage';
+import CareersPage from './pages/CareersPage';
+import ToolsPage from './pages/ToolsPage';
 import SearchPage from './pages/SearchPage';
 import AuthPage from './pages/AuthPage';
 import StudentDashboardPage from './pages/StudentDashboardPage';
@@ -30,13 +35,31 @@ function ScrollToTop() {
   return null;
 }
 
+function OfflineBanner() {
+  const { isOnline } = useApp();
+  if (isOnline) return null;
+  return (
+    <div role="status" className="bg-amber-500 text-navy-950 text-xs font-bold px-4 py-2 text-center flex items-center justify-center gap-2">
+      <WifiOff className="w-4 h-4 shrink-0" />
+      <span>Offline Mode Active — cached pages, digital tools, and saved offline chapters remain available.</span>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AppProvider>
       <ScrollToTop />
       <div className="min-h-screen flex flex-col">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-electric-600 focus:text-white focus:font-bold"
+        >
+          Skip to main content
+        </a>
         <Navbar />
-        <main className="flex-1">
+        <OfflineBanner />
+        <main id="main-content" className="flex-1" tabIndex={-1}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/classes" element={<ClassesPage />} />
@@ -47,6 +70,10 @@ export default function App() {
             <Route path="/quizzes" element={<QuizzesPage />} />
             <Route path="/quizzes/:id" element={<QuizPlayPage />} />
             <Route path="/sample-papers" element={<SamplePapersPage />} />
+            <Route path="/practicals" element={<PracticalsPage />} />
+            <Route path="/holistic" element={<HolisticPage />} />
+            <Route path="/careers" element={<CareersPage />} />
+            <Route path="/tools" element={<ToolsPage />} />
             <Route path="/planner" element={<PlannerPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/login" element={<AuthPage />} />

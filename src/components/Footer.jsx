@@ -38,7 +38,11 @@ export default function Footer() {
           <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Study Tools</h3>
           <ul className="space-y-2 text-sm">
             <li><Link to="/planner" className="hover:text-sky-400 transition-colors">Personal AI Study Planner</Link></li>
-            <li><Link to="/quick-revision" className="hover:text-sky-400 transition-colors">Quick Revision Sheets</Link></li>
+            <li><Link to="/practicals" className="hover:text-sky-400 transition-colors">Practicals, Labs &amp; Viva</Link></li>
+            <li><Link to="/tools" className="hover:text-sky-400 transition-colors">Digital Tools &amp; Periodic Table</Link></li>
+            <li><Link to="/holistic" className="hover:text-sky-400 transition-colors">Holistic Development Hub</Link></li>
+            <li><Link to="/careers" className="hover:text-sky-400 transition-colors">Streams &amp; Career Explorer</Link></li>
+            <li><Link to="/quick-revision" className="hover:text-sky-400 transition-colors">Quick Revision &amp; Flashcards</Link></li>
             <li><Link to="/quizzes" className="hover:text-sky-400 transition-colors">Interactive Chapter Quizzes</Link></li>
             <li><Link to="/sample-papers" className="hover:text-sky-400 transition-colors">Sample &amp; Board Papers</Link></li>
             <li><Link to="/search" className="hover:text-sky-400 transition-colors">Smart Resource Search</Link></li>

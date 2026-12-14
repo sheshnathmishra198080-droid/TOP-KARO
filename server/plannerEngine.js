@@ -657,7 +657,7 @@ export function generatePersonalizedPlan(profile, chapterProgressList, quizAttem
   const usedSubjectsToday = new Set();
 
   // Optional short morning/revision slot first if student needs revision
-  for (const slot of avail.freeSlots) {
+  for (const slot of slotsCopy) {
     let cursor = slot.start;
     while (cursor + 25 <= slot.end && studyTasksForDay.length < 7) {
       const remainingInSlot = slot.end - cursor;
@@ -1287,12 +1287,15 @@ Weakness Findings: ${weaknesses.findings?.slice(0, 3).map((f) => `${f.subject}-$
 
       if (providerStatus.provider === 'gemini') {
         const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`,
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': String(process.env.GEMINI_API_KEY),
+            },
             body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: `${systemContext}\n\nStudent Question: ${question}` }] }],
+              contents: [{ role: 'user', parts: [{ text: `${systemContext}\n\nStudent Question: ${String(question).slice(0, 800)}` }] }],
             }),
           }
         );
