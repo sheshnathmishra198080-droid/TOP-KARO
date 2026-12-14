@@ -1,26 +1,63 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { useApp } from '../context/AppContext';
 
 export function AboutPage() {
+  const [changelog, setChangelog] = useState(null);
+
+  useEffect(() => {
+    apiFetch('/api/changelog')
+      .then((res) => setChangelog(res))
+      .catch(() => setChangelog(null));
+  }, []);
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 space-y-6">
       <h1 className="text-3xl font-extrabold text-navy-900 dark:text-white">About TOP KARO</h1>
       <div className="rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 space-y-4 text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
         <p>
-          <strong>TOP KARO</strong> — <em>“Study Smart. Score More.”</em> (<strong>By MODI 👑</strong>) — is a comprehensive CBSE educational platform built for students across <strong>Classes 1 to 12</strong>.
+          <strong>TOP KARO</strong> — <em>“Study Smart. Score More.”</em> (<strong>By MODI 👑</strong>) — is a comprehensive, completely free CBSE &amp; NCERT-aligned digital educational platform built for students across <strong>Classes 1 to 12</strong>.
         </p>
         <p>
-          Our mission is to organize chapter-wise NCERT references, step-by-step solutions, concise Quick Revision sheets, 1-mark/2-mark/3-mark exam preparation, sample papers, and interactive quizzes inside one fast, distraction-free platform.
+          TOP KARO works alongside schools, teachers, prescribed NCERT textbooks, and real-world learning — uniting chapter concepts, solutions, Quick Revision sheets, CBSE Board sample papers, interactive quizzes, AI personal study planning, holistic development, career guidance, and offline study tools.
         </p>
-        <h2 className="text-lg font-bold text-navy-900 dark:text-white pt-2">Content Integrity &amp; Attribution</h2>
+        <h2 className="text-lg font-bold text-navy-900 dark:text-white pt-2">Content Integrity &amp; Verification Transparency</h2>
         <ul className="list-disc list-inside space-y-1.5">
-          <li>Official NCERT textbooks and CBSE board papers are linked directly to official NCERT/CBSE portals (ncert.nic.in and cbseacademic.nic.in) with clear source attribution.</li>
-          <li>TOP KARO study notes, quick revision PDFs, and practice quizzes are clearly labeled as original unofficial study materials aligned with the CBSE curriculum.</li>
-          <li>All quiz questions and numericals are verified and checked before publishing.</li>
+          <li>Official NCERT textbooks and CBSE board papers link directly to official portals (ncert.nic.in and cbseacademic.nic.in) and carry explicit provenance badges.</li>
+          <li>Hand-authored flagship &amp; board chapters are tagged <code>INDEPENDENTLY CROSS-CHECKED</code>, while remaining scaffolded chapters clearly remain marked <code>VERIFICATION PENDING</code> until editorial review.</li>
+          <li>Every user can report broken links, errors, or accessibility issues directly through the built-in Feedback / Report dialog.</li>
         </ul>
       </div>
+
+      {changelog && (
+        <div className="rounded-3xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-8 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">
+              Public Update Log &amp; Curriculum Changelog
+            </h2>
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <span className="px-3 py-1 rounded-full bg-electric-50 text-electric-700 dark:bg-electric-600/20 dark:text-sky-300">
+                Active Curriculum: {changelog.curriculumVersion}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                Resolved User Reports: {changelog.resolvedFeedbackCount}
+              </span>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {(changelog.milestones || []).map((m) => (
+              <div key={m.version} className="p-4 rounded-2xl bg-slate-50 dark:bg-navy-800 border border-slate-200/70 dark:border-slate-700 text-xs sm:text-sm space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-navy-900 dark:text-sky-300">{m.version}</span>
+                  <span className="text-slate-500">{m.date}</span>
+                </div>
+                <p className="text-slate-700 dark:text-slate-300">{m.summary}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

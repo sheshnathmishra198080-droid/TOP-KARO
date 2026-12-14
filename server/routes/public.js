@@ -187,7 +187,7 @@ router.get('/subjects/:classSlug/:subjectSlug', (req, res) => {
 
   const chapters = db
     .prepare(
-      `SELECT c.id, c.chapter_number, c.title, c.slug, c.summary, c.is_popular, c.view_count, c.updated_at,
+      `SELECT c.id, c.chapter_number, c.title, c.slug, c.summary, c.verification_status, c.academic_session, c.is_popular, c.view_count, c.updated_at,
               (SELECT COUNT(*) FROM study_materials m WHERE m.chapter_id = c.id) AS material_count,
               (SELECT COUNT(*) FROM ncert_solutions ns WHERE ns.chapter_id = c.id) AS solution_count,
               (SELECT COUNT(*) FROM revision_items ri WHERE ri.chapter_id = c.id) AS revision_count,
@@ -199,11 +199,25 @@ router.get('/subjects/:classSlug/:subjectSlug', (req, res) => {
     )
     .all(subject.id);
 
-  const samplePapers = db
-    .prepare('SELECT * FROM sample_papers WHERE subject_id = ? ORDER BY academic_year DESC, id DESC')
-    .all(subject.id);
+  const requestedSession = String(req.query.session || '').trim();
+  const samplePapers = requestedSession
+    ? db
+        .prepare('SELECT * FROM sample_papers WHERE subject_id = ? AND academic_year = ? ORDER BY academic_year DESC, id DESC')
+        .all(subject.id, requestedSession)
+    : db.prepare('SELECT * FROM sample_papers WHERE subject_id = ? ORDER BY academic_year DESC, id DESC').all(subject.id);
 
-  res.json({ classInfo: cls, subject, textbooks, chapters, samplePapers });
+  res.json({
+    classInfo: cls,
+    subject: {
+      ...subject,
+      syllabus: safeJsonParse(subject.syllabus_json, {}),
+      learningObjectives: safeJsonParse(subject.learning_objectives_json, []),
+      prerequisites: safeJsonParse(subject.prerequisites_json, []),
+    },
+    textbooks,
+    chapters,
+    samplePapers,
+  });
 });
 
 router.get('/chapters/:classSlug/:subjectSlug/:chapterSlug', optionalAuth, (req, res) => {
@@ -684,6 +698,36 @@ router.get('/search', (req, res) => {
 router.get('/sessions', (_req, res) => {
   const sessions = db.prepare('SELECT id, label, is_active FROM academic_sessions ORDER BY label DESC').all();
   res.json({ sessions });
+});
+
+router.get('/changelog', (_req, res) => {
+  const announcements = db
+    .prepare('SELECT id, title, content, category, created_at FROM announcements WHERE is_active = 1 ORDER BY id DESC LIMIT 10')
+    .all();
+  const resolvedFeedbackCount = db
+    .prepare("SELECT COUNT(*) AS cnt FROM feedback_reports WHERE status IN ('resolved', 'reviewed')")
+    .get().cnt;
+  const recentAuditSummary = db
+    .prepare(
+      `SELECT entity_type, action, new_status, COUNT(*) AS count, MAX(created_at) AS last_updated
+       FROM content_audit_logs
+       GROUP BY entity_type, action, new_status
+       ORDER BY last_updated DESC
+       LIMIT 8`
+    )
+    .all();
+  const activeVersion = db.prepare("SELECT value FROM site_settings WHERE key = 'curriculum_version'").get()?.value || '2026-27-ncf-v5';
+  res.json({
+    curriculumVersion: activeVersion,
+    resolvedFeedbackCount,
+    announcements,
+    recentAuditSummary,
+    milestones: [
+      { version: '2026-27-ncf-v5', date: '2026-12-14', summary: 'Added CBSE Assertion-Reason & Case-Based quiz evaluation, Subject Syllabus Blueprints & Prerequisites, Classes 1–12 Practicals/Projects expansion, Dictionary/Quiz-Creator/Spreadsheet Lab tools, and saved Student Learning-Style engine.' },
+      { version: '2026-27-ncf-v4', date: '2026-12-14', summary: 'Added Personal Academic Workspace, Mistake Notebook, Holistic Development Planner, Career Explorer, Offline PWA caching, DPDP Privacy controls, Content Provenance badges, and strict Security hardening.' },
+      { version: '2026-27-ncf-v3', date: '2026-12-13', summary: 'Updated Class 7, 8 & 9 to NCF-SE 2026-27 textbooks (Ganita Manjari, Exploration, Understanding Society, Kaveri, Ganga) and separated Class 10 Maths Basic (241) vs Standard (041).' },
+    ],
+  });
 });
 
 router.get('/practicals', (req, res) => {

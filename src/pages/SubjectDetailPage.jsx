@@ -11,13 +11,17 @@ import {
   Zap,
 } from 'lucide-react';
 import { apiFetch, PAPER_TYPE_LABELS } from '../lib/api';
+import { plannerFetch } from '../lib/plannerApi';
 import { useApp } from '../context/AppContext';
 
 export default function SubjectDetailPage() {
   const { classSlug, subjectSlug } = useParams();
-  const { openPdf } = useApp();
+  const { openPdf, activeSession, notify } = useApp();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [schoolNote, setSchoolNote] = useState('');
+  const [schoolNotesList, setSchoolNotesList] = useState([]);
+  const [savingSchoolNote, setSavingSchoolNote] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -25,10 +29,41 @@ export default function SubjectDetailPage() {
       .then((res) => {
         setData(res);
         document.title = `${res.classInfo.name} ${res.subject.name} Chapters & NCERT Solutions | TOP KARO`;
+        plannerFetch('/api/workspace/study-assets?assetType=note')
+          .then((assetsRes) => {
+            const prefix = `[School/Teacher · Class ${res.classInfo.number} ${res.subject.name}]`;
+            setSchoolNotesList((assetsRes.assets || []).filter((a) => String(a.title || '').startsWith(prefix)));
+          })
+          .catch(() => setSchoolNotesList([]));
       })
       .catch(() => setData(null))
       .finally(() => setLoading(false));
   }, [classSlug, subjectSlug]);
+
+  async function handleSaveSchoolNote(e) {
+    e.preventDefault();
+    if (!schoolNote.trim() || !data) return;
+    setSavingSchoolNote(true);
+    try {
+      const title = `[School/Teacher · Class ${data.classInfo.number} ${data.subject.name}] ${schoolNote.trim().slice(0, 60)}`;
+      const res = await plannerFetch('/api/workspace/study-assets', {
+        method: 'POST',
+        body: JSON.stringify({
+          assetType: 'note',
+          subjectName: data.subject.name,
+          title,
+          content: { body: schoolNote.trim(), sourceType: 'School / Teacher Optional Note' },
+        }),
+      });
+      setSchoolNotesList((prev) => [res.asset, ...prev]);
+      setSchoolNote('');
+      notify('Saved optional school/teacher note cleanly in your workspace.', 'success');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setSavingSchoolNote(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -98,6 +133,69 @@ export default function SubjectDetailPage() {
           ))}
         </div>
       </div>
+
+      {/* Subject Syllabus, Objectives, Prerequisites & Weightage Blueprint */}
+      {subject.syllabus && Object.keys(subject.syllabus).length > 0 && (
+        <section className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-electric-50 dark:bg-electric-600/20 text-electric-700 dark:text-sky-300 text-[11px] font-bold">
+                {subject.syllabus.framework}
+              </span>
+              <h2 className="text-xl font-extrabold text-navy-900 dark:text-white mt-1.5">
+                Syllabus Blueprint &amp; Subject Strategy (Session {activeSession})
+              </h2>
+            </div>
+            <span className="text-xs font-semibold px-3 py-1 rounded-xl bg-slate-100 dark:bg-navy-800 text-slate-700 dark:text-slate-300">
+              {subject.syllabus.assessmentStructure}
+            </span>
+          </div>
+
+          {subject.syllabus.examPatternNote && (
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-navy-800/80 rounded-xl p-3.5 border border-slate-200/70 dark:border-slate-700">
+              {subject.syllabus.examPatternNote}
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs sm:text-sm">
+            {Array.isArray(subject.syllabus.units) && subject.syllabus.units.length > 0 && (
+              <div className="rounded-xl bg-slate-50 dark:bg-navy-800/60 p-4 space-y-2 border border-slate-200/60 dark:border-slate-700/60">
+                <h3 className="font-extrabold text-navy-900 dark:text-sky-300 text-xs uppercase">Unit Marks Weightage (Outline)</h3>
+                <ul className="space-y-1.5">
+                  {subject.syllabus.units.map((u, idx) => (
+                    <li key={idx} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-700 dark:text-slate-300">{u.unit}</span>
+                      <span className="font-bold text-electric-600 dark:text-sky-400 shrink-0">{u.marks}M</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {Array.isArray(subject.learningObjectives) && subject.learningObjectives.length > 0 && (
+              <div className="rounded-xl bg-slate-50 dark:bg-navy-800/60 p-4 space-y-2 border border-slate-200/60 dark:border-slate-700/60">
+                <h3 className="font-extrabold text-navy-900 dark:text-emerald-300 text-xs uppercase">Learning Objectives</h3>
+                <ul className="space-y-1.5 list-disc list-inside text-xs text-slate-700 dark:text-slate-300">
+                  {subject.learningObjectives.map((obj, idx) => (
+                    <li key={idx}>{obj}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {Array.isArray(subject.prerequisites) && subject.prerequisites.length > 0 && (
+              <div className="rounded-xl bg-slate-50 dark:bg-navy-800/60 p-4 space-y-2 border border-slate-200/60 dark:border-slate-700/60">
+                <h3 className="font-extrabold text-navy-900 dark:text-amber-300 text-xs uppercase">Prerequisite Readiness</h3>
+                <ul className="space-y-1.5 list-disc list-inside text-xs text-slate-700 dark:text-slate-300">
+                  {subject.prerequisites.map((pre, idx) => (
+                    <li key={idx}>{pre}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Chapter List */}
       <section className="space-y-4">
@@ -217,6 +315,48 @@ export default function SubjectDetailPage() {
           </div>
         </section>
       )}
+
+      {/* Optional School / Teacher Syllabus & Assignment Note */}
+      <section className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-navy-900 dark:text-white">
+              Optional School / Teacher Instructions &amp; Syllabus Notes
+            </h2>
+            <p className="text-xs text-slate-500">
+              Clearly separated from official CBSE/NCERT content — record your school teacher’s test portions, practical submission dates, or assignment guidelines privately.
+            </p>
+          </div>
+        </div>
+        <form onSubmit={handleSaveSchoolNote} className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={schoolNote}
+            onChange={(e) => setSchoolNote(e.target.value)}
+            placeholder={`Add school/teacher instruction for Class ${classInfo.number} ${subject.name}...`}
+            className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3.5 py-2 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={savingSchoolNote || !schoolNote.trim()}
+            className="px-4 py-2 rounded-xl bg-navy-900 dark:bg-electric-600 disabled:opacity-50 text-white text-xs font-bold shrink-0"
+          >
+            {savingSchoolNote ? 'Saving...' : 'Save Note'}
+          </button>
+        </form>
+        {schoolNotesList.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+            {schoolNotesList.map((n) => (
+              <div key={n.id} className="p-3 rounded-xl bg-slate-50 dark:bg-navy-800 border border-slate-200/70 dark:border-slate-700 text-xs">
+                <span className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-bold text-[10px] mb-1">
+                  SCHOOL / TEACHER NOTE (PRIVATE)
+                </span>
+                <p className="text-slate-700 dark:text-slate-200 font-medium">{n.content?.body || n.title}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

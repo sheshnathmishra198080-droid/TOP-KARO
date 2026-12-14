@@ -1046,6 +1046,8 @@ export default function AdminDashboardPage() {
                   className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-2 py-2 text-xs font-bold"
                 >
                   <option value="mcq">MCQ</option>
+                  <option value="assertion_reason">Assertion &amp; Reason</option>
+                  <option value="case_based">Case Study / Source-Based</option>
                   <option value="true_false">True/False</option>
                   <option value="fill_blank">Fill Blank</option>
                   <option value="one_word">One Word</option>

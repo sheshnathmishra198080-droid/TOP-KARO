@@ -350,4 +350,154 @@ export const BOARD_CHAPTER_DATA = {
       { type: 'mcq', difficulty: 'hard', question: 'Value of ∫₀^(π/2) cos x / (sin x + cos x) dx is:', options: ['π/2', 'π/4', 'π/8', '1'], answer: 'π/4', explanation: 'By King’s property, 2I = π/2 ⇒ I = π/4.' },
     ],
   },
+
+  // ================= MORE PRIORITY CLASS 10 & 12 BOARD CHAPTERS =================
+  '10:science:Carbon and its Compounds': {
+    summary: 'Covers covalent bonding in carbon (tetravalency and catenation), allotropes (diamond, graphite, buckminsterfullerene), versatile nature of carbon, saturated/unsaturated hydrocarbons, homologous series, IUPAC nomenclature of functional groups (−OH, −CHO, >C=O, −COOH, −X), chemical properties (combustion, oxidation, addition, substitution), Ethanol, Ethanoic acid (esterification & saponification), and cleansing action of soaps vs detergents.',
+    definitions: [
+      { term: 'Catenation', definition: 'Unique self-linking property of carbon atoms via strong covalent C–C bonds to form long straight, branched, or cyclic chains.' },
+      { term: 'Homologous Series', definition: 'Family of carbon compounds sharing the same functional group where successive members differ by a −CH₂− unit (14 u mass).' },
+      { term: 'Saponification', definition: 'Alkaline hydrolysis of an ester (like ethyl ethanoate) with NaOH to regenerate alcohol and sodium salt of carboxylic acid (soap).' },
+    ],
+    formulas: [
+      { name: 'Alkane / Alkene / Alkyne', formula: 'CₙH₂ₙ₊₂  |  CₙH₂ₙ  |  CₙH₂ₙ₋₂', note: 'Alkenes/alkynes undergo catalytic hydrogenation (addition with H₂ / Ni).' },
+      { name: 'Esterification Reaction', formula: 'CH₃COOH + CH₃CH₂OH —Conc. H₂SO₄→ CH₃COOC₂H₅ + H₂O', note: 'Sweet-smelling ester formed.' },
+      { name: 'Ethanol Oxidation', formula: 'CH₃CH₂OH —Alkaline KMnO₄ + Δ→ CH₃COOH', note: 'Converts primary alcohol into ethanoic acid.' },
+    ],
+    solutions: [
+      {
+        exercise_name: 'NCERT Intext',
+        question_number: 'Q1',
+        difficulty: 'medium',
+        question_text: 'Why is the conversion of ethanol to ethanoic acid considered an oxidation reaction?',
+        steps: ['Conversion adds one oxygen atom to C₂H₅OH and removes two hydrogen atoms to form CH₃COOH.', 'Gain of oxygen / loss of hydrogen is oxidation, carried out by alkaline KMnO₄ or acidified K₂Cr₂O₇.'],
+        final_answer: 'Oxygen is added and hydrogen is removed from ethanol.',
+      },
+      {
+        exercise_name: 'NCERT Exercise',
+        question_number: 'Ex Q6',
+        difficulty: 'medium',
+        question_text: 'What is hydrogenation? What is its industrial application?',
+        steps: ['Addition of H₂ across carbon–carbon double/triple bonds in presence of Ni or Pd catalyst is hydrogenation.', 'Industrially used to convert unsaturated liquid vegetable oils into saturated solid fats (vanaspati ghee).'],
+        final_answer: 'Catalytic addition of hydrogen to unsaturated hydrocarbons; converts liquid vegetable oils to solid fats.',
+      },
+    ],
+    revision: [
+      { category: 'very_short', prompt: 'Why does graphite conduct electricity whereas diamond does not?', answer: 'In graphite each carbon bonds to 3 others leaving 1 free delocalised electron per atom; diamond uses all 4 valence electrons in rigid covalent bonds.' },
+      { category: 'short_2_mark', prompt: 'Why do detergents work in hard water while soaps form scum?', answer: 'Calcium/magnesium ions in hard water react with soap to form insoluble precipitate (scum), whereas sulphonate/ammonium salts in detergents remain soluble.' },
+    ],
+    quizQuestions: [
+      { type: 'mcq', difficulty: 'easy', question: 'Ethane (C₂H₆) has how many covalent bonds?', options: ['6', '7', '8', '9'], answer: '7', explanation: '1 C–C bond + 6 C–H bonds = 7 covalent bonds.' },
+      { type: 'mcq', difficulty: 'easy', question: 'Butanone is a four-carbon compound with functional group:', options: ['Carboxylic acid', 'Aldehyde', 'Ketone', 'Alcohol'], answer: 'Ketone', explanation: 'Suffix "-one" denotes ketone (>C=O).' },
+      { type: 'assertion_reason', difficulty: 'medium', question: 'Assertion (A): Carbon forms covalent bonds rather than C⁴⁺ or C⁴⁻ ions.\nReason (R): Losing 4 electrons needs huge ionisation energy and holding 10 electrons around 6 protons is unstable.', options: ['Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', 'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.', 'Assertion (A) is true but Reason (R) is false.', 'Assertion (A) is false but Reason (R) is true.'], answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', explanation: 'Carbon shares 4 valence electrons to achieve noble-gas stability cleanly.' },
+      { type: 'case_based', difficulty: 'medium', question: '[Case Study]: A student heats ethanol with ethanoic acid in presence of a few drops of concentrated H₂SO₄ in a water bath and notices a fruity smell.\nQuestion: Which compound causes the fruity fragrance?', options: ['Ethene', 'Ethyl ethanoate (ester)', 'Sodium ethoxide', 'Methane'], answer: 'Ethyl ethanoate (ester)', explanation: 'Carboxylic acid + alcohol forms a sweet-smelling ester.' },
+      { type: 'numerical', difficulty: 'easy', question: 'By how many atomic mass units (u) do adjacent members of a homologous series differ?', options: [], answer: '14', explanation: '−CH₂− group mass = 12 + 2(1) = 14 u.' },
+      { type: 'true_false', difficulty: 'medium', question: 'Saturated hydrocarbons generally burn with a clean blue flame in sufficient oxygen.', options: ['True', 'False'], answer: 'True', explanation: 'Unsaturated compounds burn with yellow sooty flame due to incomplete combustion.' },
+      { type: 'fill_blank', difficulty: 'easy', question: 'The molecular formula of the first member of the alkene series (ethene) is ______.', options: [], answer: 'C2H4', explanation: 'Alkene requires C=C double bond, so n = 2 ⇒ C₂H₄.' },
+      { type: 'one_word', difficulty: 'medium', question: 'Name the cluster structure formed by soap molecules around an oily dirt droplet.', options: [], answer: 'Micelle', explanation: 'Hydrophobic tails face oil inside; hydrophilic ionic heads face water.' },
+    ],
+  },
+
+  '10:social-science:Nationalism in India': {
+    summary: 'Traces First World War economic impact, Mahatma Gandhi’s Satyagraha (Champaran 1917, Kheda 1917, Ahmedabad 1918), Rowlatt Act & Jallianwala Bagh (13 April 1919), Khilafat & Non-Cooperation Movement (1920–22), diverse social participation (peasants of Awadh, Gudem hills tribals, Assam plantation workers), Simon Commission (1928), Purna Swaraj (Lahore Dec 1929), Civil Disobedience & Dandi March (1930), Gandhi-Irwin Pact, Poona Pact (1932), and cultural symbols of collective belonging (Vande Mataram, Bharat Mata, Tri-colour).',
+    definitions: [
+      { term: 'Satyagraha', definition: 'Gandhiji’s novel non-violent mass struggle anchored in the power of truth and appealing to the oppressor’s conscience.' },
+      { term: 'Poona Pact (Sept 1932)', definition: 'Agreement between Dr. B.R. Ambedkar and Mahatma Gandhi providing reserved seats for Depressed Classes in provincial & central councils via general electorate.' },
+    ],
+    formulas: [
+      { name: 'Chronology Key (NCERT Board Maps)', formula: '1917 Champaran/Kheda → 1919 Jallianwala → 1920 Non-Cooperation → 1930 Dandi → 1932 Poona Pact', note: 'Mark Calcutta (Sep 1920), Nagpur (Dec 1920), Madras (1927) accurately on India Map.' },
+    ],
+    solutions: [
+      {
+        exercise_name: 'NCERT Exercise',
+        question_number: 'Q1 (d)',
+        difficulty: 'medium',
+        question_text: 'Why did Mahatma Gandhi decide to withdraw the Non-Cooperation Movement in February 1922?',
+        steps: ['Gandhiji felt the movement was turning violent in several places and satyagrahis needed proper training.', 'Following the Chauri Chaura incident (Gorakhpur, UP) where a peaceful demonstration turned violent and 22 policemen died, he called off Non-Cooperation.'],
+        final_answer: 'Growing violence culminating in the Chauri Chaura incident (Feb 1922).',
+      },
+      {
+        exercise_name: 'NCERT Exercise',
+        question_number: 'Q3',
+        difficulty: 'medium',
+        question_text: 'Distinguish between the Non-Cooperation Movement (1920–22) and the Civil Disobedience Movement (1930–34).',
+        steps: ['Non-Cooperation asked Indians to refuse cooperation with British rule (boycott titles, schools, courts, foreign cloth).', 'Civil Disobedience went further: people were asked not only to refuse cooperation but also actively break colonial laws (e.g., making salt at Dandi, refusing forest laws/chowkidari tax).'],
+        final_answer: 'Non-Cooperation = refusing cooperation; Civil Disobedience = active breaking of colonial laws.',
+      },
+    ],
+    revision: [
+      { category: 'fact_date', prompt: 'Congress Sessions for Class 10 Board Map Work', answer: 'Sept 1920: Calcutta | Dec 1920: Nagpur | 1927: Madras.' },
+      { category: 'short_3_mark', prompt: 'Why did rich peasants (Patidars & Jats) join Civil Disobedience but show reluctance on restart?', answer: 'Hard hit by Great Depression falling crop prices & unchanged revenue demands, they joined; when called off in 1931 without revenue revision, many refused to rejoin in 1932.' },
+    ],
+    quizQuestions: [
+      { type: 'mcq', difficulty: 'easy', question: 'At which Congress session was the resolution of "Purna Swaraj" adopted in December 1929?', options: ['Calcutta', 'Nagpur', 'Lahore', 'Madras'], answer: 'Lahore', explanation: 'Presided by Jawaharlal Nehru at Lahore (Dec 1929), declaring 26 Jan 1930 Independence Day.' },
+      { type: 'assertion_reason', difficulty: 'medium', question: 'Assertion (A): Gandhiji chose salt as a powerful symbol to unite the nation.\nReason (R): Salt was an essential food item consumed by both rich and poor alike, yet British held a monopoly and taxed it.', options: ['Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', 'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.', 'Assertion (A) is true but Reason (R) is false.', 'Assertion (A) is false but Reason (R) is true.'], answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', explanation: 'Taxing salt affected every household across regions and classes.' },
+      { type: 'case_based', difficulty: 'medium', question: '[Case Study]: On 13 April 1919, a large crowd unaware of martial law gathered inside an enclosed ground in Amritsar for the Baisakhi fair and peaceful protest. General Dyer blocked the exits and opened fire.\nQuestion: Identify the historical event described above.', options: ['Chauri Chaura', 'Jallianwala Bagh Massacre', 'Champaran Satyagraha', 'Kheda Movement'], answer: 'Jallianwala Bagh Massacre', explanation: 'Occurred on 13 April 1919 in Amritsar.' },
+      { type: 'numerical', difficulty: 'easy', question: 'How many trusted volunteers accompanied Mahatma Gandhi from Sabarmati Ashram during the 240-mile Dandi Salt March?', options: [], answer: '78', explanation: '78 volunteers walked ~240 miles over 24 days.' },
+      { type: 'one_word', difficulty: 'easy', question: 'Who painted the iconic image of Bharat Mata as an ascetic divine figure in 1905?', options: [], answer: 'Abanindranath Tagore', explanation: 'Abanindranath Tagore painted Bharat Mata during the Swadeshi movement.' },
+      { type: 'true_false', difficulty: 'easy', question: 'The Simon Commission (1928) had no Indian member.', options: ['True', 'False'], answer: 'True', explanation: 'Greeted with "Go back Simon" across India because all members were British.' },
+    ],
+  },
+
+  '12:chemistry:Electrochemistry': {
+    summary: 'Covers Galvanic cells, standard electrode potential, Nernst equation (E = E° − (0.0591/n)log Q at 298 K), relation ΔG° = −nFE° = −RT ln Kc, conductance, molar conductivity (Λm), Kohlrausch’s Law of independent migration of ions, Faraday’s Laws of Electrolysis, Batteries (Dry cell, Lead storage, H₂–O₂ fuel cell), and corrosion chemistry.',
+    definitions: [
+      { term: 'Molar Conductivity (Λm)', definition: 'Conducting power of all ions produced by dissolving 1 mole of electrolyte in solution: Λm = κ × 1000 / M (S cm² mol⁻¹).' },
+      { term: 'Kohlrausch’s Law', definition: 'Limiting molar conductivity Λ°m of an electrolyte equals the sum of limiting ionic conductivities of its cation and anion.' },
+    ],
+    formulas: [
+      { name: 'Nernst Equation (298 K)', formula: 'E_cell = E°_cell − (0.0591 / n) log₁₀([Products]/[Reactants])', note: 'Use stoichiometric powers and omit pure solids/liquids.' },
+      { name: 'Gibbs Free Energy & EMF', formula: 'ΔG° = −n F E°_cell', note: 'F = 96500 C mol⁻¹; spontaneous cell has E° > 0 and ΔG° < 0.' },
+    ],
+    solutions: [
+      {
+        exercise_name: 'NCERT Exercise',
+        question_number: 'Q3.12',
+        difficulty: 'medium',
+        question_text: 'How much charge is required to reduce 1 mol of MnO₄⁻ to Mn²⁺?',
+        steps: ['Mn oxidation state changes from +7 in MnO₄⁻ to +2 in Mn²⁺.', 'Half-reaction: MnO₄⁻ + 8H⁺ + 5e⁻ → Mn²⁺ + 4H₂O ⇒ n = 5 moles e⁻.', 'Charge Q = 5 × F = 5 × 96500 = 4,82,500 C.'],
+        final_answer: '5 F = 4,82,500 C',
+      },
+    ],
+    revision: [
+      { category: 'short_2_mark', prompt: 'How does Λm change with dilution for weak vs strong electrolytes?', answer: 'Λm increases for both on dilution: slightly in strong electrolytes (reduced inter-ionic attraction, Debye–Hückel–Onsager), sharply in weak electrolytes (degree of dissociation α increases steeply).' },
+    ],
+    quizQuestions: [
+      { type: 'mcq', difficulty: 'easy', question: 'At equilibrium in an electrochemical cell, E_cell equals:', options: ['1 V', '0 V', 'E°_cell', '−1 V'], answer: '0 V', explanation: 'Net reaction stops at equilibrium ⇒ E_cell = 0.' },
+      { type: 'assertion_reason', difficulty: 'medium', question: 'Assertion (A): Conductivity (κ) always decreases with decrease in concentration (dilution).\nReason (R): Number of ions per unit volume carrying current decreases on dilution.', options: ['Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', 'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.', 'Assertion (A) is true but Reason (R) is false.', 'Assertion (A) is false but Reason (R) is true.'], answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', explanation: 'κ is specific conductance per unit volume.' },
+      { type: 'numerical', difficulty: 'easy', question: 'How many Faradays (F) of charge are needed to deposit 1 mole of Al³⁺ from molten Al₂O₃?', options: [], answer: '3', explanation: 'Al³⁺ + 3e⁻ → Al requires 3 F.' },
+      { type: 'case_based', difficulty: 'medium', question: '[Case Study]: A H₂–O₂ fuel cell was used in Apollo space missions, combining hydrogen and oxygen across porous carbon electrodes containing concentrated aqueous NaOH.\nQuestion: What is the sole benign reaction product formed during electricity generation?', options: ['CO₂ gas', 'Water (H₂O)', 'Sulfuric acid', 'Methane'], answer: 'Water (H₂O)', explanation: 'Fuel cells convert chemical energy cleanly with water as byproduct.' },
+      { type: 'one_word', difficulty: 'easy', question: 'Name the metal used in sacrificial galvanisation of iron pipes.', options: [], answer: 'Zinc', explanation: 'Zn has lower reduction potential than Fe and oxidises preferentially.' },
+    ],
+  },
+
+  '12:accountancy:Accounting for Share Capital': {
+    summary: 'Covers types of companies, equity vs preference shares, Share Capital categories (Authorised, Issued, Subscribed, Called-up, Paid-up), issue at par & premium (Sec 52 Securities Premium), Calls-in-Arrears, Calls-in-Advance, Pro-rata allotment, Forfeiture of Shares (par & unpaid premium cases), Reissue of Forfeited Shares, and transfer to Capital Reserve.',
+    definitions: [
+      { term: 'Pro-Rata Allotment', definition: 'Proportionate allotment of shares when an issue is oversubscribed; excess application money is adjusted toward allotment/calls.' },
+      { term: 'Capital Reserve (Forfeiture Gain)', definition: 'Net gain on reissue = (Forfeited amount on reissued shares) − (Discount allowed on reissue).' },
+    ],
+    formulas: [
+      { name: 'Transfer to Capital Reserve', formula: 'Capital Reserve = [(Total Forfeited / Shares Forfeited) × Shares Reissued] − Reissue Discount', note: 'Verify securities premium status carefully before calculating forfeited credit.' },
+    ],
+    solutions: [
+      {
+        exercise_name: 'CBSE Board Numerical Pattern',
+        question_number: 'Q1',
+        difficulty: 'medium',
+        question_text: 'X Ltd forfeited 200 shares of ₹10 each (₹8 called up) issued at par for non-payment of first call ₹2. All forfeited shares were reissued at ₹7 per share (₹8 paid-up). Find amount transferred to Capital Reserve.',
+        steps: ['Called-up = 200 × ₹8 = ₹1,600. Unpaid first call = 200 × ₹2 = ₹400. So Share Forfeiture credited = ₹1,200.', 'Reissue discount = 200 × (₹8 − ₹7) = ₹200.', 'Capital Reserve = ₹1,200 − ₹200 = ₹1,000.'],
+        final_answer: '₹1,000 transferred to Capital Reserve.',
+      },
+    ],
+    revision: [
+      { category: 'short_2_mark', prompt: 'Maximum permissible discount on reissue of forfeited shares', answer: 'Reissue discount cannot exceed the amount originally forfeited (received) on those specific shares.' },
+    ],
+    quizQuestions: [
+      { type: 'numerical', difficulty: 'medium', question: '100 shares of ₹10 (₹6 paid, ₹4 unpaid) are forfeited and reissued at ₹8 fully paid. Find amount (in ₹) transferred to Capital Reserve.', options: [], answer: '400', explanation: 'Forfeited = 100×6 = 600; Reissue discount = 100×(10−8) = 200; Capital Reserve = 600 − 200 = ₹400.' },
+      { type: 'mcq', difficulty: 'easy', question: 'As per Table F of Companies Act 2013, maximum interest rate on Calls-in-Arrears is:', options: ['5% p.a.', '10% p.a.', '12% p.a.', '6% p.a.'], answer: '10% p.a.', explanation: '10% p.a. on Calls-in-Arrears; 12% p.a. on Calls-in-Advance.' },
+      { type: 'assertion_reason', difficulty: 'medium', question: 'Assertion (A): Securities Premium already received on forfeited shares cannot be cancelled during forfeiture.\nReason (R): Section 52(2) of Companies Act 2013 restricts utilisation of received Securities Premium.', options: ['Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', 'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.', 'Assertion (A) is true but Reason (R) is false.', 'Assertion (A) is false but Reason (R) is true.'], answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.', explanation: 'Once collected, Securities Premium is NOT debited upon share forfeiture.' },
+      { type: 'true_false', difficulty: 'easy', question: 'Balance of Share Forfeiture Account for shares NOT yet reissued is shown by adding to Subscribed Capital in Balance Sheet.', options: ['True', 'False'], answer: 'True', explanation: 'Only reissued portion gain moves to Capital Reserve.' },
+    ],
+  },
 };

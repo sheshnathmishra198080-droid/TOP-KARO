@@ -84,6 +84,18 @@ export function buildExplanationLevels({
         : 'Deepens scientific/mathematical curiosity and real-world transfer without overloading compulsory school exam scope.',
       howItWorks: 'Attempt cross-chapter synthesis challenges and design your own explanatory mini-case or real-world observation note.',
     },
+    learningObjectives: [
+      `Define and explain core principles introduced in "${chapterTitle}" in clear, own words.`,
+      `Solve NCERT in-text examples and exercise questions accurately with step-by-step presentation.`,
+      `Identify where "${chapterTitle}" connects to real-world situations and higher concepts.`,
+    ],
+    prerequisites: [
+      classNum <= 2
+        ? 'Familiarity with everyday counting, shapes, and basic spoken/reading vocabulary.'
+        : `Prior foundations from Class ${classNum - 1} ${subjName} (if needed, read the Beginner Intuition level first).`,
+      'Have your prescribed NCERT textbook and class notebook open while working through solved examples.',
+    ],
+    commonMistakes: [mistakeByStyle[style], 'Jumping straight to memorising answers without checking assumptions or units.'],
   };
 }
 
@@ -126,6 +138,27 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'fill_blank', difficulty: 'easy', question: 'A line intersecting a circle at exactly one point is called a ______.', options: [], answer: 'tangent', explanation: 'A tangent touches the circle at one point.' },
     { type: 'one_word', difficulty: 'medium', question: 'What is the x-coordinate of any point lying on the y-axis?', options: [], answer: '0', explanation: 'Every point on the y-axis has coordinates (0, y).' },
     { type: 'mcq', difficulty: 'medium', question: 'Two triangles are similar if their corresponding angles are:', options: ['Different', 'Equal', 'Supplementary', 'Zero'], answer: 'Equal', explanation: 'AAA similarity criterion.' },
+    {
+      type: 'assertion_reason',
+      difficulty: 'medium',
+      question: 'Assertion (A): √2 is an irrational number.\nReason (R): Any real number whose decimal expansion is non-terminating and non-repeating is irrational.',
+      options: [
+        'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+        'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.',
+        'Assertion (A) is true but Reason (R) is false.',
+        'Assertion (A) is false but Reason (R) is true.',
+      ],
+      answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+      explanation: '√2 cannot be written as p/q with integers and has non-terminating non-repeating digits.',
+    },
+    {
+      type: 'case_based',
+      difficulty: 'medium',
+      question: '[Case Study]: A school plants saplings in rows forming an Arithmetic Progression: 5 trees in Row 1, 9 in Row 2, 13 in Row 3.\nQuestion: How many trees will be planted in Row 10?',
+      options: ['37', '41', '45', '39'],
+      answer: '41',
+      explanation: 'a = 5, d = 4 ⇒ a₁₀ = 5 + 9×4 = 41.',
+    },
   ],
   math_senior: [
     { type: 'mcq', difficulty: 'easy', question: 'What is the derivative of sin x with respect to x?', options: ['−cos x', 'cos x', 'tan x', '−sin x'], answer: 'cos x', explanation: 'd/dx(sin x) = cos x.' },
@@ -136,6 +169,27 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'fill_blank', difficulty: 'easy', question: 'The order of the differential equation (d²y/dx²) + 3(dy/dx) = 0 is ______.', options: [], answer: '2', explanation: 'Highest order derivative is 2.' },
     { type: 'one_word', difficulty: 'medium', question: 'What is the magnitude of any unit vector?', options: [], answer: '1', explanation: 'Unit vector has magnitude 1.' },
     { type: 'mcq', difficulty: 'medium', question: 'A relation R that is reflexive, symmetric, and transitive is called an:', options: ['Identity relation', 'Equivalence relation', 'Empty relation', 'Function'], answer: 'Equivalence relation', explanation: 'Reflexive + Symmetric + Transitive = Equivalence.' },
+    {
+      type: 'assertion_reason',
+      difficulty: 'medium',
+      question: 'Assertion (A): Function f(x) = |x| is continuous at x = 0.\nReason (R): Left-hand limit, right-hand limit, and f(0) all equal 0, even though f(x) is not differentiable at x = 0.',
+      options: [
+        'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+        'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.',
+        'Assertion (A) is true but Reason (R) is false.',
+        'Assertion (A) is false but Reason (R) is true.',
+      ],
+      answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+      explanation: 'Corner point x = 0 breaks differentiability while preserving continuity.',
+    },
+    {
+      type: 'case_based',
+      difficulty: 'hard',
+      question: '[Case Study]: A manufacturer finds profit P(x) = −2x² + 80x − 150 (x = units sold).\nQuestion: At how many units x is marginal profit dP/dx equal to zero (maximum profit)?',
+      options: ['15 units', '20 units', '40 units', '10 units'],
+      answer: '20 units',
+      explanation: 'P′(x) = −4x + 80 = 0 ⇒ x = 20 and P″(x) = −4 < 0.',
+    },
   ],
   science_general: [
     { type: 'mcq', difficulty: 'easy', question: 'Which gas do green plants mainly absorb from air for photosynthesis?', options: ['Oxygen', 'Nitrogen', 'Carbon dioxide', 'Argon'], answer: 'Carbon dioxide', explanation: 'CO₂ is fixed into carbohydrates during photosynthesis.' },
@@ -146,6 +200,27 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'numerical', difficulty: 'easy', question: 'What is the normal human body temperature in °C (approx)?', options: [], answer: '37', explanation: '37°C (98.6°F).' },
     { type: 'mcq', difficulty: 'medium', question: 'Which blood cells help fight infections and provide immunity?', options: ['Red blood cells', 'White blood cells', 'Platelets', 'Plasma'], answer: 'White blood cells', explanation: 'WBCs (leukocytes) defend against pathogens.' },
     { type: 'true_false', difficulty: 'medium', question: 'Sound can travel through a vacuum.', options: ['True', 'False'], answer: 'False', explanation: 'Sound is a mechanical wave requiring a material medium.' },
+    {
+      type: 'assertion_reason',
+      difficulty: 'medium',
+      question: 'Assertion (A): Tungsten is used almost exclusively for filament of incandescent bulbs.\nReason (R): Tungsten has a very high melting point (~3380°C) and does not oxidise readily at high temperatures.',
+      options: [
+        'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+        'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.',
+        'Assertion (A) is true but Reason (R) is false.',
+        'Assertion (A) is false but Reason (R) is true.',
+      ],
+      answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+      explanation: 'High melting point prevents filament melting at white heat.',
+    },
+    {
+      type: 'case_based',
+      difficulty: 'medium',
+      question: '[Case Study]: A student notices white precipitate immediately when mixing aqueous BaCl₂ with aqueous Na₂SO₄ in a test tube.\nQuestion: Identify this type of chemical reaction and white precipitate formula.',
+      options: ['Double displacement; BaSO₄', 'Combination; BaO', 'Decomposition; NaCl', 'Displacement; Na₂O'],
+      answer: 'Double displacement; BaSO₄',
+      explanation: 'BaCl₂(aq) + Na₂SO₄(aq) → BaSO₄(s)↓ + 2NaCl(aq) via mutual ion exchange.',
+    },
   ],
   humanities_general: [
     { type: 'mcq', difficulty: 'easy', question: 'Which institution is the supreme guardian of the Constitution of India?', options: ['Parliament', 'Supreme Court of India', 'Election Commission', 'NITI Aayog'], answer: 'Supreme Court of India', explanation: 'Supreme Court interprets and protects constitutional rights.' },
@@ -156,6 +231,27 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'true_false', difficulty: 'medium', question: 'Sustainable development meets present needs without compromising future generations.', options: ['True', 'False'], answer: 'True', explanation: 'Core definition of sustainable development.' },
     { type: 'numerical', difficulty: 'easy', question: 'How many Fundamental Rights are currently guaranteed by the Indian Constitution?', options: [], answer: '6', explanation: 'Six Fundamental Rights (Right to Property was moved to Art. 300A).' },
     { type: 'mcq', difficulty: 'medium', question: 'Which sector of the economy involves agriculture, forestry, and mining?', options: ['Primary sector', 'Secondary sector', 'Tertiary sector', 'Quaternary sector'], answer: 'Primary sector', explanation: 'Direct extraction/use of natural resources.' },
+    {
+      type: 'assertion_reason',
+      difficulty: 'medium',
+      question: 'Assertion (A): Power sharing reduces the possibility of social conflict in diverse democracies.\nReason (R): Imposing the will of a majority community over others may look attractive short term but undermines national unity.',
+      options: [
+        'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+        'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.',
+        'Assertion (A) is true but Reason (R) is false.',
+        'Assertion (A) is false but Reason (R) is true.',
+      ],
+      answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+      explanation: 'Prudential & moral power sharing preserves democratic legitimacy.',
+    },
+    {
+      type: 'case_based',
+      difficulty: 'medium',
+      question: '[Case Study]: A state invests heavily in clean drinking water, public primary schools, and maternal clinics, lifting its literacy & life expectancy sharply despite modest per-capita income.\nQuestion: Which composite index captures health, education, and income together?',
+      options: ['Consumer Price Index (CPI)', 'Human Development Index (HDI)', 'Wholesale Price Index (WPI)', 'Balance of Payments (BoP)'],
+      answer: 'Human Development Index (HDI)',
+      explanation: 'UNDP HDI measures life expectancy, education, and per-capita GNI.',
+    },
   ],
   commerce_general: [
     { type: 'mcq', difficulty: 'easy', question: 'The fundamental accounting equation is:', options: ['Assets = Liabilities + Capital', 'Assets = Liabilities − Capital', 'Capital = Assets + Liabilities', 'Profit = Assets − Cash'], answer: 'Assets = Liabilities + Capital', explanation: 'Resources equal claims of creditors plus owners.' },
@@ -166,6 +262,19 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'true_false', difficulty: 'medium', question: 'Management principles are rigid and never change with business conditions.', options: ['True', 'False'], answer: 'False', explanation: 'Management principles are flexible guidelines, not rigid laws.' },
     { type: 'numerical', difficulty: 'easy', question: 'If Total Assets = ₹5,00,000 and Outside Liabilities = ₹2,00,000, what is Capital (in lakhs, enter number)?', options: [], answer: '3', explanation: '5 − 2 = ₹3,00,000 (3 lakhs).' },
     { type: 'one_word', difficulty: 'medium', question: 'Name the Indian legislation that protects consumers against unfair trade practices (CPA 2019).', options: [], answer: 'Consumer Protection Act', explanation: 'Consumer Protection Act, 2019.' },
+    {
+      type: 'assertion_reason',
+      difficulty: 'medium',
+      question: 'Assertion (A): Issue of debentures does not dilute the voting control of existing equity shareholders.\nReason (R): Debenture holders are creditors of a company receiving fixed interest rather than voting rights.',
+      options: [
+        'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+        'Both Assertion (A) and Reason (R) are true but R is NOT the correct explanation of A.',
+        'Assertion (A) is true but Reason (R) is false.',
+        'Assertion (A) is false but Reason (R) is true.',
+      ],
+      answer: 'Both Assertion (A) and Reason (R) are true and R is the correct explanation of A.',
+      explanation: 'Debt holders do not carry equity voting rights.',
+    },
   ],
   computing_general: [
     { type: 'mcq', difficulty: 'easy', question: 'Which Python keyword is used to define a user-defined function?', options: ['func', 'define', 'def', 'function'], answer: 'def', explanation: 'Functions in Python start with def function_name():.' },
@@ -176,6 +285,14 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'numerical', difficulty: 'easy', question: 'What is the decimal value of binary number 1010?', options: [], answer: '10', explanation: '1×8 + 0×4 + 1×2 + 0×1 = 10.' },
     { type: 'mcq', difficulty: 'medium', question: 'Which protocol is used for secure encrypted web communication?', options: ['HTTP', 'FTP', 'HTTPS', 'SMTP'], answer: 'HTTPS', explanation: 'HTTPS uses TLS/SSL encryption over HTTP.' },
     { type: 'true_false', difficulty: 'medium', question: 'In Python, tuples are immutable once created.', options: ['True', 'False'], answer: 'True', explanation: 'Lists are mutable; tuples are immutable.' },
+    {
+      type: 'case_based',
+      difficulty: 'medium',
+      question: '[Case Study]: A database administrator runs SELECT dept, COUNT(*) FROM staff GROUP BY dept HAVING COUNT(*) > 5;\nQuestion: Why did the DBA use HAVING instead of WHERE for COUNT(*) > 5?',
+      options: ['WHERE only works on TEXT columns', 'HAVING filters aggregated groups formed by GROUP BY', 'WHERE is slower on integers', 'HAVING sorts output alphabetically'],
+      answer: 'HAVING filters aggregated groups formed by GROUP BY',
+      explanation: 'Aggregate conditions like COUNT(*) belong inside HAVING.',
+    },
   ],
   language_general: [
     { type: 'mcq', difficulty: 'easy', question: 'Which reading strategy helps locate exact dates, names, or facts quickly in an unseen passage?', options: ['Scanning', 'Memorizing', 'Guessing', 'Skipping'], answer: 'Scanning', explanation: 'Scanning searches rapidly for specific facts.' },
@@ -186,6 +303,14 @@ const SUBJECT_VERIFIED_POOL = {
     { type: 'true_false', difficulty: 'medium', question: 'Poetic devices like alliteration, metaphor, and imagery enhance the meaning of a poem.', options: ['True', 'False'], answer: 'True', explanation: 'Literary devices convey tone and imagery.' },
     { type: 'one_word', difficulty: 'easy', question: 'What is the opposite (antonym) of "optimistic"?', options: [], answer: 'Pessimistic', explanation: 'Optimistic ↔ Pessimistic.' },
     { type: 'numerical', difficulty: 'easy', question: 'How many vowels exist in the standard English alphabet?', options: [], answer: '5', explanation: 'a, e, i, o, u (5 vowels).' },
+    {
+      type: 'case_based',
+      difficulty: 'medium',
+      question: '[Case Study]: An editorial argues that reading 20 minutes daily builds vocabulary more reliably than memorising isolated word lists because words appear in real context.\nQuestion: Which learning strategy does the author recommend?',
+      options: ['Contextual daily reading', 'Rote dictionary memorisation', 'Skipping unfamiliar words', 'Writing only one-word answers'],
+      answer: 'Contextual daily reading',
+      explanation: 'Comprehension passages test inference directly from author cues.',
+    },
   ],
 };
 
@@ -414,7 +539,7 @@ export function buildChapterBundle(classNum, subjectObj, textbookTitle, chapterN
     }),
     solutions,
     revision,
-    quizQuestions: [...chapterSpecificQuestions, ...subjectPool].slice(0, 10),
+    quizQuestions: [...chapterSpecificQuestions, ...subjectPool].slice(0, 12),
     isBoardCurated: false,
   };
 }

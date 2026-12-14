@@ -7,6 +7,7 @@ const CATEGORY_LABELS = {
   science_practical: 'Science Lab Practicals',
   math_activity: 'Maths Lab Activities',
   project: 'Projects & Portfolios',
+  portfolio: 'Board Portfolio & Maps',
 };
 
 export default function PracticalsPage() {
@@ -45,7 +46,7 @@ export default function PracticalsPage() {
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold">Laboratory Manuals, Activities &amp; Viva Preparation</h1>
         <p className="text-slate-200 text-sm sm:text-base max-w-3xl">
-          Purpose, required apparatus, safe procedure steps, observation tables, assessment rubrics, and viva questions across CBSE Classes 9–12 and NCF-SE enrichment for Classes 6–8.
+          Purpose, required apparatus, safe procedure steps, observation tables, assessment rubrics, and viva questions across Classes 1–12 (NCERT NCF activities for Classes 1–8 &amp; official CBSE practicals/projects for Classes 9–12).
         </p>
       </div>
 
@@ -70,8 +71,8 @@ export default function PracticalsPage() {
             onChange={(e) => setClassNumber(e.target.value)}
             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 px-3 py-2.5 text-sm font-semibold"
           >
-            <option value="">All Classes (6–12)</option>
-            {[12, 11, 10, 9, 8, 7, 6].map((n) => (
+            <option value="">All Classes (1–12)</option>
+            {[12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => (
               <option key={n} value={n}>Class {n}</option>
             ))}
           </select>
@@ -90,6 +91,12 @@ export default function PracticalsPage() {
             <option value="chemistry">Chemistry</option>
             <option value="biology">Biology</option>
             <option value="mathematics">Mathematics</option>
+            <option value="mathematics-standard">Mathematics Standard</option>
+            <option value="evs">Environmental Studies (EVS)</option>
+            <option value="social-science">Social Science (Maps &amp; Project)</option>
+            <option value="accountancy">Accountancy</option>
+            <option value="economics">Economics</option>
+            <option value="computer-science">Computer Science</option>
             <option value="artificial-intelligence">Artificial Intelligence (417)</option>
           </select>
         </div>

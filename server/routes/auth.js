@@ -1,9 +1,44 @@
 import express from 'express';
-import { db } from '../db.js';
+import { db, safeJsonParse } from '../db.js';
 import { hashPassword, requireAuth, signToken, verifyPassword } from '../auth.js';
 
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const DEFAULT_PREFERENCES = {
+  explanationLevel: 'standard',
+  explanationStyle: 'detailed',
+  teachingOrder: 'step-by-step',
+  learningApproach: 'concept-first',
+  supportMode: 'balanced',
+  sessionDuration: 45,
+  reminderFrequency: 'daily',
+};
+
+function sanitizePreferences(raw) {
+  const obj = typeof raw === 'object' && raw !== null ? raw : {};
+  return {
+    explanationLevel: ['beginner', 'standard', 'detailed', 'advanced'].includes(obj.explanationLevel)
+      ? obj.explanationLevel
+      : DEFAULT_PREFERENCES.explanationLevel,
+    explanationStyle: ['concise', 'detailed'].includes(obj.explanationStyle)
+      ? obj.explanationStyle
+      : DEFAULT_PREFERENCES.explanationStyle,
+    teachingOrder: ['step-by-step', 'overview-first'].includes(obj.teachingOrder)
+      ? obj.teachingOrder
+      : DEFAULT_PREFERENCES.teachingOrder,
+    learningApproach: ['concept-first', 'examples-first', 'practice-first'].includes(obj.learningApproach)
+      ? obj.learningApproach
+      : DEFAULT_PREFERENCES.learningApproach,
+    supportMode: ['balanced', 'visual', 'text'].includes(obj.supportMode)
+      ? obj.supportMode
+      : DEFAULT_PREFERENCES.supportMode,
+    sessionDuration: [25, 35, 45, 60].includes(Number(obj.sessionDuration)) ? Number(obj.sessionDuration) : 45,
+    reminderFrequency: ['daily', 'weekly', 'exam_only', 'off'].includes(obj.reminderFrequency)
+      ? obj.reminderFrequency
+      : DEFAULT_PREFERENCES.reminderFrequency,
+  };
+}
 
 function sanitizeUser(row) {
   if (!row) return null;
@@ -16,6 +51,7 @@ function sanitizeUser(row) {
     consent_accepted_at: row.consent_accepted_at || '',
     is_minor_account: Boolean(row.is_minor_account ?? 1),
     guardian_email: row.guardian_email || '',
+    preferences: sanitizePreferences(safeJsonParse(row.preferences_json, {})),
     created_at: row.created_at,
   };
 }
@@ -81,7 +117,7 @@ router.get('/me', requireAuth, (req, res) => {
 });
 
 router.patch('/me', requireAuth, (req, res) => {
-  const { name, preferredClass, guardianEmail } = req.body || {};
+  const { name, preferredClass, guardianEmail, preferences } = req.body || {};
   const nextName = name && String(name).trim().length >= 2 ? String(name).trim().slice(0, 80) : req.user.name;
   const parsedClass = Number(preferredClass);
   const nextClass =
@@ -93,11 +129,14 @@ router.patch('/me', requireAuth, (req, res) => {
   if (cleanGuardian && !EMAIL_RE.test(cleanGuardian)) {
     return res.status(400).json({ error: 'Parent/guardian email format is invalid.' });
   }
+  const currentPrefs = safeJsonParse(req.user.preferences_json, {});
+  const nextPrefs = preferences !== undefined ? sanitizePreferences({ ...currentPrefs, ...preferences }) : sanitizePreferences(currentPrefs);
 
-  db.prepare('UPDATE users SET name = ?, preferred_class = ?, guardian_email = ? WHERE id = ?').run(
+  db.prepare('UPDATE users SET name = ?, preferred_class = ?, guardian_email = ?, preferences_json = ? WHERE id = ?').run(
     nextName,
     nextClass,
     cleanGuardian,
+    JSON.stringify(nextPrefs),
     req.user.id
   );
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);

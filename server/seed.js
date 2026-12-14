@@ -1,12 +1,12 @@
 import { db } from './db.js';
 import { hashPassword } from './auth.js';
-import { CLASSES_DATA, getSubjectsForClass, getStarterChaptersForSubject } from './seedCurriculum.js';
+import { CLASSES_DATA, getSubjectsForClass, getStarterChaptersForSubject, buildSubjectMetadata } from './seedCurriculum.js';
 import { FLAGSHIP_CHAPTERS, SAMPLE_PAPERS_DATA } from './seedFlagship.js';
 import { BOARD_CHAPTER_DATA } from './seedBoardChapters.js';
 import { buildChapterBundle, buildExplanationLevels } from './seedChapterContent.js';
 import { PRACTICALS_SEED } from './seedPracticals.js';
 
-const CURRICULUM_VERSION = '2026-27-ncf-v4';
+const CURRICULUM_VERSION = '2026-27-ncf-v5';
 
 function slugify(str) {
   return String(str)
@@ -83,8 +83,8 @@ export function ensureSeeded(force = false) {
       'INSERT INTO announcements (title, content, category, is_active) VALUES (?, ?, ?, 1)'
     );
     insertAnnouncement.run(
-      'CBSE 2026-27 Latest NCERT Curriculum Live (1,058 Chapters)',
-      'Updated with newly released Class 9 NCF-SE textbooks (Ganita Manjari, Exploration, Understanding Society, Kaveri & Ganga) and full Class 1–12 chapters, PDFs, solutions & quizzes.',
+      'CBSE 2026-27 Latest NCERT Curriculum Live',
+      'Updated with Classes 1–12 textbooks (including Class 9 NCF-SE Ganita Manjari, Exploration, Understanding Society, Kaveri & Ganga), Practicals 1–12, Assertion-Reason & Case-Based quizzes, and separated Class 10 Maths Basic/Standard pathways.',
       'Curriculum'
     );
     insertAnnouncement.run(
@@ -121,18 +121,19 @@ export function ensureSeeded(force = false) {
       'INSERT INTO classes (number, name, slug, stage, description, sort_order) VALUES (?, ?, ?, ?, ?, ?)'
     );
     const insertSubject = db.prepare(
-      'INSERT INTO subjects (class_id, name, slug, code, stream, description, icon, is_elective, is_popular) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      `INSERT INTO subjects (class_id, name, slug, code, stream, description, icon, is_elective, is_popular, syllabus_json, learning_objectives_json, prerequisites_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const insertTextbook = db.prepare(
       'INSERT INTO textbooks (subject_id, title, publisher, edition_session, official_portal_url, description) VALUES (?, ?, ?, ?, ?, ?)'
     );
     const insertChapter = db.prepare(
       `INSERT INTO chapters (subject_id, textbook_id, chapter_number, title, slug, summary, key_definitions_json, formulas_diagrams_json, practice_exercises_json, diagram_svg, explanation_levels_json, verification_status, source_url, last_checked, version, academic_session, is_popular, view_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-12-14', '2026-27.4', '2026-27', ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-12-14', '2026-27.5', '2026-27', ?, ?)`
     );
     const insertMaterial = db.prepare(
       `INSERT INTO study_materials (chapter_id, material_type, title, description, source_attribution, is_official, verification_status, file_path, external_url, source_url, last_checked, version, is_generated_pdf, view_count, download_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-12-14', '2026-27.4', ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-12-14', '2026-27.5', ?, ?, ?)`
     );
     const insertSolution = db.prepare(
       `INSERT INTO ncert_solutions (chapter_id, exercise_name, question_number, difficulty, question_text, answer_steps_json, final_answer, sort_order)
@@ -160,16 +161,22 @@ export function ensureSeeded(force = false) {
       const subjects = getSubjectsForClass(cls.number);
 
       for (const subj of subjects) {
+        const meta = buildSubjectMetadata(cls.number, subj);
         const subjRes = insertSubject.run(
           classId,
           subj.name,
           subj.slug,
           subj.code,
           subj.stream,
-          `CBSE ${cls.name} ${subj.name} curriculum, NCERT textbooks, solutions, revision sheets, and quizzes.`,
+          cls.number <= 8
+            ? `${cls.name} ${subj.name} — NCERT / NCF & school-aligned textbooks, concept notes, solutions, activities & quizzes.`
+            : `CBSE ${cls.name} ${subj.name} (${subj.code || 'Core'}) curriculum, NCERT textbooks, solutions, revision sheets & Board-pattern quizzes.`,
           subj.icon,
           subj.is_elective ? 1 : 0,
-          subj.is_popular ? 1 : 0
+          subj.is_popular ? 1 : 0,
+          JSON.stringify(meta.syllabus),
+          JSON.stringify(meta.learningObjectives),
+          JSON.stringify(meta.prerequisites)
         );
         const subjectId = Number(subjRes.lastInsertRowid);
         subjectLookup.set(`${cls.number}:${subj.slug}`, { classId, subjectId, name: subj.name, className: cls.name });
@@ -177,10 +184,12 @@ export function ensureSeeded(force = false) {
         const tbRes = insertTextbook.run(
           subjectId,
           subj.textbook,
-          'NCERT / CBSE',
+          'NCERT / NCF-SE',
           '2026-27',
           'https://ncert.nic.in/textbook.php',
-          `Official ${cls.name} ${subj.name} textbook prescribed by CBSE.`
+          cls.number <= 8
+            ? `NCERT / NCF-SE & school-aligned ${cls.name} ${subj.name} textbook reference.`
+            : `Official ${cls.name} ${subj.name} textbook prescribed under CBSE 2026–27.`
         );
         const textbookId = Number(tbRes.lastInsertRowid);
 

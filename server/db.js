@@ -492,6 +492,11 @@ export function initSchema() {
   ensureCol('users', 'consent_accepted_at', "TEXT NOT NULL DEFAULT ''");
   ensureCol('users', 'is_minor_account', 'INTEGER NOT NULL DEFAULT 1');
   ensureCol('users', 'guardian_email', "TEXT NOT NULL DEFAULT ''");
+  ensureCol('users', 'preferences_json', "TEXT NOT NULL DEFAULT '{}'");
+
+  ensureCol('subjects', 'syllabus_json', "TEXT NOT NULL DEFAULT '{}'");
+  ensureCol('subjects', 'learning_objectives_json', "TEXT NOT NULL DEFAULT '[]'");
+  ensureCol('subjects', 'prerequisites_json', "TEXT NOT NULL DEFAULT '[]'");
 
   ensureCol('chapters', 'explanation_levels_json', "TEXT NOT NULL DEFAULT '{}'");
   ensureCol('chapters', 'verification_status', "TEXT NOT NULL DEFAULT 'VERIFICATION PENDING'");
