@@ -26,6 +26,8 @@ const TYPE_LABELS = {
   one_word: 'One-Word Answer',
   match_following: 'Match the Following',
   numerical: 'Numerical',
+  assertion_reason: 'Assertion & Reason',
+  case_based: 'Case / Source-Based',
 };
 
 export default function QuizPlayPage() {
@@ -203,6 +205,12 @@ export default function QuizPlayPage() {
             <span className="px-3 py-1 rounded-full bg-emerald-400/20 text-emerald-200">Easy: {questionStats?.easy || 0}</span>
             <span className="px-3 py-1 rounded-full bg-amber-400/20 text-amber-200">Medium: {questionStats?.medium || 0}</span>
             <span className="px-3 py-1 rounded-full bg-rose-400/20 text-rose-200">Hard: {questionStats?.hard || 0}</span>
+            {Number(questionStats?.assertion_reason) > 0 && (
+              <span className="px-3 py-1 rounded-full bg-purple-400/20 text-purple-200">Assertion-Reason: {questionStats.assertion_reason}</span>
+            )}
+            {Number(questionStats?.case_based) > 0 && (
+              <span className="px-3 py-1 rounded-full bg-sky-400/20 text-sky-200">Case-Based: {questionStats.case_based}</span>
+            )}
           </div>
         </div>
 
@@ -536,12 +544,41 @@ export default function QuizPlayPage() {
               </div>
             </div>
 
-            <h2 className="text-lg sm:text-xl font-bold text-navy-900 dark:text-white leading-snug">
-              {q.question_text}
-            </h2>
+            {q.question_type === 'assertion_reason' && q.question_text.includes('Reason (R):') ? (
+              <div className="space-y-3">
+                {q.question_text.split('\n').map((line, lIdx) => (
+                  <div
+                    key={lIdx}
+                    className={`p-4 rounded-2xl border text-sm font-semibold ${
+                      line.startsWith('Assertion')
+                        ? 'bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800 text-navy-900 dark:text-sky-100'
+                        : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-navy-900 dark:text-amber-100'
+                    }`}
+                  >
+                    {line}
+                  </div>
+                ))}
+              </div>
+            ) : q.question_type === 'case_based' && q.question_text.includes('Question:') ? (
+              <div className="space-y-3">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-navy-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                  {q.question_text.split('\nQuestion:')[0].replace(/^\[Case Study\]:\s*/i, '')}
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-navy-900 dark:text-white leading-snug">
+                  Question: {q.question_text.split('\nQuestion:')[1]}
+                </h2>
+              </div>
+            ) : (
+              <h2 className="text-lg sm:text-xl font-bold text-navy-900 dark:text-white leading-snug">
+                {q.question_text}
+              </h2>
+            )}
 
             {/* Answer Input by Question Type */}
-            {(q.question_type === 'mcq' || q.question_type === 'true_false') && (
+            {(q.question_type === 'mcq' ||
+              q.question_type === 'true_false' ||
+              q.question_type === 'assertion_reason' ||
+              q.question_type === 'case_based') && (
               <div className="space-y-2.5">
                 {(q.options || []).map((opt, oIdx) => {
                   const selected = userAns === opt;

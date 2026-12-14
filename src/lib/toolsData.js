@@ -235,3 +235,77 @@ export function evaluateSafeMath(expr, xVal = 0, useDeg = true) {
   if (pos < s.length) throw new Error('Unexpected character');
   return result;
 }
+
+export const ACADEMIC_DICTIONARY = [
+  { word: 'Analogy', subject: 'English', pos: 'noun', meaning: 'A comparison between two things showing structural similarity to clarify an idea.', synonyms: ['comparison', 'parallel', 'likeness'], antonyms: ['contrast', 'difference'], example: 'Teachers often explain electric circuits using a water-pipe analogy.' },
+  { word: 'Coherent', subject: 'English', pos: 'adjective', meaning: 'Logical, clearly organised, and consistent across sentences or arguments.', synonyms: ['logical', 'lucid', 'unified'], antonyms: ['disjointed', 'confused'], example: 'Coherent paragraphs link ideas cleanly with transition words.' },
+  { word: 'Empirical', subject: 'Science', pos: 'adjective', meaning: 'Based on careful observation and measurable experiment rather than pure guess.', synonyms: ['experimental', 'observed', 'evidence-based'], antonyms: ['theoretical', 'speculative'], example: 'Ohm’s law was verified using empirical ammeter and voltmeter readings.' },
+  { word: 'Hypothesis', subject: 'Science', pos: 'noun', meaning: 'A testable proposed explanation formulated before conducting a controlled experiment.', synonyms: ['proposition', 'tentative theory'], antonyms: ['proven fact', 'certainty'], example: 'State a clear hypothesis before testing germination conditions.' },
+  { word: 'Catalyst', subject: 'Chemistry', pos: 'noun', meaning: 'A substance that increases reaction rate without being consumed at completion.', synonyms: ['accelerator', 'enzyme (bio)'], antonyms: ['inhibitor'], example: 'Nickel acts as a catalyst during hydrogenation of vegetable oils.' },
+  { word: 'Homeostasis', subject: 'Biology', pos: 'noun', meaning: 'Maintenance of a stable internal environment inside a living organism.', synonyms: ['equilibrium', 'self-regulation'], antonyms: ['imbalance'], example: 'Sweating and shivering help maintain human thermal homeostasis.' },
+  { word: 'Commutative', subject: 'Mathematics', pos: 'adjective', meaning: 'Property where changing operand order does not alter the result (a + b = b + a).', synonyms: ['order-independent'], antonyms: ['non-commutative'], example: 'Matrix multiplication is generally not commutative (AB ≠ BA).' },
+  { word: 'Asymptote', subject: 'Mathematics', pos: 'noun', meaning: 'A line that a curve approaches infinitely closely without meeting at finite points.', synonyms: ['limiting line'], antonyms: ['secant', 'chord'], example: 'The x- and y-axes are asymptotes of the hyperbola xy = 1.' },
+  { word: 'Sovereign', subject: 'Social Science', pos: 'adjective', meaning: 'Possessing supreme independent authority free from external political control.', synonyms: ['independent', 'autonomous'], antonyms: ['subordinate', 'colonial'], example: 'India’s Preamble declares India a Sovereign Democratic Republic.' },
+  { word: 'Federalism', subject: 'Social Science', pos: 'noun', meaning: 'Constitutional division of governing powers between central and state governments.', synonyms: ['tier-sharing governance'], antonyms: ['unitary centralism'], example: 'Union, State, and Concurrent Lists reflect Indian federalism.' },
+  { word: 'Inflation', subject: 'Economics', pos: 'noun', meaning: 'Sustained rise in the general price level of goods and services over time.', synonyms: ['price escalation'], antonyms: ['deflation'], example: 'Central banks adjust the repo rate carefully to contain inflation.' },
+  { word: 'Liquidity', subject: 'Accountancy', pos: 'noun', meaning: 'Ease and speed with which an asset can be converted into cash without loss of value.', synonyms: ['cash convertibility'], antonyms: ['illiquidity'], example: 'The Quick Ratio evaluates immediate short-term business liquidity.' },
+  { word: 'Resilient', subject: 'Holistic / English', pos: 'adjective', meaning: 'Able to recover, adapt, and learn constructively after setbacks or stress.', synonyms: ['adaptable', 'hardy'], antonyms: ['fragile', 'brittle'], example: 'Resilient students treat quiz mistakes as diagnostic feedback.' },
+  { word: 'Nuance', subject: 'English', pos: 'noun', meaning: 'A subtle distinction in tone, meaning, or expression.', synonyms: ['subtlety', 'shade'], antonyms: ['bluntness'], example: 'Critical readers notice emotional nuance in poetry.' },
+  { word: 'Synthesize', subject: 'Holistic / Science', pos: 'verb', meaning: 'To combine multiple ideas, sources, or elements into a unified coherent whole.', synonyms: ['integrate', 'combine'], antonyms: ['separate', 'fragment'], example: 'Synthesize textbook concepts and lab observations in your conclusion.' },
+  { word: 'Ambiguous', subject: 'English', pos: 'adjective', meaning: 'Open to more than one possible interpretation; unclear in meaning.', synonyms: ['vague', 'equivocal'], antonyms: ['unambiguous', 'explicit'], example: 'Avoid ambiguous pronouns in formal examination answers.' },
+  { word: 'Paramount', subject: 'English', pos: 'adjective', meaning: 'More important than anything else; supreme in priority.', synonyms: ['foremost', 'chief'], antonyms: ['trivial', 'minor'], example: 'Safety precautions are paramount in chemistry laboratories.' },
+  { word: 'Mitigate', subject: 'Environmental / English', pos: 'verb', meaning: 'To make a problem, risk, or negative impact less severe or serious.', synonyms: ['alleviate', 'lessen'], antonyms: ['aggravate', 'worsen'], example: 'Rainwater harvesting helps mitigate seasonal groundwater depletion.' },
+  { word: 'Vector', subject: 'Physics / Math', pos: 'noun', meaning: 'A physical or mathematical quantity having both magnitude and direction.', synonyms: ['directed magnitude'], antonyms: ['scalar'], example: 'Velocity, force, and electric field intensity are vectors.' },
+  { word: 'Immutable', subject: 'Computer Science', pos: 'adjective', meaning: 'Data object whose state or contents cannot be modified in place after creation.', synonyms: ['unchangeable', 'fixed'], antonyms: ['mutable'], example: 'Strings and tuples in Python are immutable objects.' },
+];
+
+export function evaluateSpreadsheetCell(grid, cellKey, visited = new Set()) {
+  const raw = String(grid[cellKey] ?? '').trim();
+  if (!raw.startsWith('=')) {
+    const n = Number(raw);
+    return raw !== '' && Number.isFinite(n) ? n : raw;
+  }
+  if (visited.has(cellKey)) return '#CYCLE!';
+  const nextVisited = new Set(visited);
+  nextVisited.add(cellKey);
+
+  const expandRange = (startRef, endRef) => {
+    const sc = startRef[0].toUpperCase().charCodeAt(0);
+    const sr = Number(startRef.slice(1));
+    const ec = endRef[0].toUpperCase().charCodeAt(0);
+    const er = Number(endRef.slice(1));
+    const vals = [];
+    for (let c = Math.min(sc, ec); c <= Math.max(sc, ec); c++) {
+      for (let r = Math.min(sr, er); r <= Math.max(sr, er); r++) {
+        const key = `${String.fromCharCode(c)}${r}`;
+        const v = Number(evaluateSpreadsheetCell(grid, key, nextVisited));
+        if (Number.isFinite(v)) vals.push(v);
+      }
+    }
+    return vals;
+  };
+
+  try {
+    const expr = raw.slice(1).trim();
+    const rangeMatch = expr.match(/^(SUM|AVERAGE|MIN|MAX|COUNT)\(([A-D][1-5]):([A-D][1-5])\)$/i);
+    if (rangeMatch) {
+      const fn = rangeMatch[1].toUpperCase();
+      const nums = expandRange(rangeMatch[2].toUpperCase(), rangeMatch[3].toUpperCase());
+      if (fn === 'COUNT') return nums.length;
+      if (nums.length === 0) return 0;
+      if (fn === 'SUM') return Math.round(nums.reduce((a, b) => a + b, 0) * 1000) / 1000;
+      if (fn === 'AVERAGE') return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 1000) / 1000;
+      if (fn === 'MIN') return Math.min(...nums);
+      if (fn === 'MAX') return Math.max(...nums);
+    }
+
+    const replaced = expr.replace(/\b([A-D][1-5])\b/gi, (_m, ref) => {
+      const v = Number(evaluateSpreadsheetCell(grid, ref.toUpperCase(), nextVisited));
+      return Number.isFinite(v) ? String(v) : '0';
+    });
+    const val = evaluateSafeMath(replaced, 0, false);
+    return Number.isFinite(val) ? Math.round(val * 1000) / 1000 : '#ERR';
+  } catch {
+    return '#ERR';
+  }
+}

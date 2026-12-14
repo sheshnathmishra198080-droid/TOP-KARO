@@ -19,7 +19,7 @@ const VALID_HOLISTIC_DOMAINS = new Set([
   'practical_life',
   'career_readiness',
 ]);
-const VALID_ASSET_TYPES = new Set(['note', 'flashcard_deck', 'mindmap']);
+const VALID_ASSET_TYPES = new Set(['note', 'flashcard_deck', 'mindmap', 'custom_quiz']);
 
 function getActorScope(req) {
   if (req.user) {

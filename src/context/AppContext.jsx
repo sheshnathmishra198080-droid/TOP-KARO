@@ -10,6 +10,28 @@ export function AppProvider({ children }) {
   const [defaultExplanationLevel, setDefaultExplanationLevel] = useState(
     () => localStorage.getItem('topkaro_explanation_level') || 'standard'
   );
+  const [learningPrefs, setLearningPrefs] = useState(() => {
+    try {
+      return {
+        explanationStyle: 'detailed',
+        teachingOrder: 'step-by-step',
+        learningApproach: 'concept-first',
+        supportMode: 'balanced',
+        sessionDuration: 45,
+        reminderFrequency: 'daily',
+        ...JSON.parse(localStorage.getItem('topkaro_learning_prefs') || '{}'),
+      };
+    } catch {
+      return {
+        explanationStyle: 'detailed',
+        teachingOrder: 'step-by-step',
+        learningApproach: 'concept-first',
+        supportMode: 'balanced',
+        sessionDuration: 45,
+        reminderFrequency: 'daily',
+      };
+    }
+  });
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [activeSession, setActiveSession] = useState(() => localStorage.getItem('topkaro_session') || '2026-27');
   const [sessions, setSessions] = useState([{ id: 1, label: '2026-27', is_active: 1 }]);
@@ -54,6 +76,19 @@ export function AppProvider({ children }) {
   useEffect(() => {
     localStorage.setItem('topkaro_explanation_level', defaultExplanationLevel);
   }, [defaultExplanationLevel]);
+
+  useEffect(() => {
+    localStorage.setItem('topkaro_learning_prefs', JSON.stringify(learningPrefs));
+  }, [learningPrefs]);
+
+  useEffect(() => {
+    if (user?.preferences) {
+      setLearningPrefs((prev) => ({ ...prev, ...user.preferences }));
+      if (user.preferences.explanationLevel) {
+        setDefaultExplanationLevel(user.preferences.explanationLevel);
+      }
+    }
+  }, [user]);
 
   useEffect(() => {
     localStorage.setItem('topkaro_session', activeSession);
@@ -197,6 +232,8 @@ export function AppProvider({ children }) {
         toggleReducedMotion: () => setReducedMotion((v) => !v),
         defaultExplanationLevel,
         setDefaultExplanationLevel,
+        learningPrefs,
+        setLearningPrefs,
         isOnline,
         activeSession,
         setActiveSession,

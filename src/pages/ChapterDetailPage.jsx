@@ -41,6 +41,7 @@ export default function ChapterDetailPage() {
     recordLocalRecent,
     notify,
     defaultExplanationLevel = 'standard',
+    learningPrefs = { explanationStyle: 'detailed', learningApproach: 'concept-first', supportMode: 'balanced' },
     isOnline = true,
   } = useApp();
 
@@ -441,147 +442,185 @@ export default function ChapterDetailPage() {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 space-y-8">
-            {/* 4-Level Explanation Selector */}
-            {chapter.explanation_levels && Object.keys(chapter.explanation_levels).length > 0 && (() => {
-              const levelsMap = chapter.explanation_levels;
-              const activeLevelData = levelsMap[explanationLevel] || levelsMap.standard || Object.values(levelsMap)[0];
-              const levelButtons = [
-                { id: 'beginner', label: 'Beginner' },
-                { id: 'standard', label: 'Standard School' },
-                { id: 'detailed', label: 'Detailed + Mistakes' },
-                { id: 'advanced', label: 'Advanced (Supplementary)' },
-              ].filter((b) => levelsMap[b.id]);
-              return (
-                <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-xl font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
-                        <Layers className="w-5 h-5 text-electric-600" /> Concept Explanation Levels
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Choose an intuition, CBSE school, mistake-proofing, or optional enrichment view.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Explanation depth level">
-                      {levelButtons.map((btn) => (
-                        <button
-                          key={btn.id}
-                          type="button"
-                          onClick={() => setExplanationLevel(btn.id)}
-                          aria-pressed={explanationLevel === btn.id}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                            explanationLevel === btn.id
-                              ? 'bg-electric-600 text-white'
-                              : 'bg-slate-100 dark:bg-navy-800 text-slate-700 dark:text-slate-300 hover:bg-electric-50'
-                          }`}
-                        >
-                          {btn.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+      {activeTab === 'overview' && (() => {
+        const exp = chapter.explanation_levels || {};
+        const isVisualFirst = learningPrefs?.supportMode === 'visual';
+        const isPracticeFirst = learningPrefs?.learningApproach === 'practice-first';
+        const isExamplesFirst = learningPrefs?.learningApproach === 'examples-first';
+        const isConcise = learningPrefs?.explanationStyle === 'concise';
 
-                  {activeLevelData && (
-                    <div className="rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/80 dark:border-slate-700 p-5 space-y-3 text-sm">
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="font-extrabold text-navy-900 dark:text-sky-300">{activeLevelData.label}</span>
-                        {activeLevelData.isSupplementary && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 text-[11px] font-bold">
-                            {activeLevelData.badge || 'SUPPLEMENTARY CONTENT'}
-                          </span>
-                        )}
-                      </div>
-                      {activeLevelData.whatItMeans && (
-                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
-                          <strong className="text-navy-900 dark:text-white">Core Idea: </strong>
-                          {activeLevelData.whatItMeans}
-                        </p>
-                      )}
-                      {activeLevelData.whyItMatters && (
-                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                          <strong className="text-navy-900 dark:text-white">Why It Matters: </strong>
-                          {activeLevelData.whyItMatters}
-                        </p>
-                      )}
-                      {activeLevelData.howItWorks && (
-                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-                          <strong className="text-navy-900 dark:text-white">How to Master It: </strong>
-                          {activeLevelData.howItWorks}
-                        </p>
-                      )}
-                      {activeLevelData.realWorldUse && (
-                        <p className="text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 rounded-lg text-xs font-medium">
-                          <strong>Real-World Application: </strong>
-                          {activeLevelData.realWorldUse}
-                        </p>
-                      )}
-                      {activeLevelData.commonMistakes && (
-                        <p className="text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 rounded-lg text-xs font-medium">
-                          <strong>Common Exam Mistakes to Avoid: </strong>
-                          {activeLevelData.commonMistakes}
-                        </p>
-                      )}
+        const diagramCard = chapter.diagram_svg ? (
+          <div key="diagram" className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h2 className="text-lg font-extrabold text-navy-900 dark:text-white">Concept Diagram</h2>
+            <div dangerouslySetInnerHTML={{ __html: chapter.diagram_svg }} />
+          </div>
+        ) : null;
+
+        const explanationCard = exp && Object.keys(exp).length > 0 ? (() => {
+          const activeLevelData = exp[explanationLevel] || exp.standard || Object.values(exp)[0];
+          const levelButtons = [
+            { id: 'beginner', label: 'Beginner' },
+            { id: 'standard', label: 'Standard School' },
+            { id: 'detailed', label: 'Detailed + Mistakes' },
+            { id: 'advanced', label: 'Advanced (Supplementary)' },
+          ].filter((b) => exp[b.id]);
+          return (
+            <div key="explanation" className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-xl font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
+                      <Layers className="w-5 h-5 text-electric-600" /> Concept Explanation Levels
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full bg-electric-50 dark:bg-electric-600/20 text-electric-700 dark:text-sky-300 text-[10px] font-bold capitalize">
+                      {learningPrefs?.learningApproach?.replace('-', ' ') || 'concept first'} · {learningPrefs?.explanationStyle || 'detailed'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Adapted to your profile preferences ({user ? <Link to="/dashboard" className="underline text-electric-600">edit in Dashboard</Link> : 'guest prefs saved'}).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Explanation depth level">
+                  {levelButtons.map((btn) => (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => setExplanationLevel(btn.id)}
+                      aria-pressed={explanationLevel === btn.id}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors ${
+                        explanationLevel === btn.id
+                          ? 'bg-electric-600 text-white'
+                          : 'bg-slate-100 dark:bg-navy-800 text-slate-700 dark:text-slate-300 hover:bg-electric-50'
+                      }`}
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {activeLevelData && (
+                <div className="rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/80 dark:border-slate-700 p-5 space-y-3 text-sm">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="font-extrabold text-navy-900 dark:text-sky-300">{activeLevelData.label}</span>
+                    {activeLevelData.isSupplementary && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 text-[11px] font-bold">
+                        {activeLevelData.badge || 'SUPPLEMENTARY CONTENT'}
+                      </span>
+                    )}
+                  </div>
+                  {activeLevelData.whatItMeans && (
+                    <p className="text-slate-800 dark:text-slate-200 leading-relaxed">
+                      <strong className="text-navy-900 dark:text-white">Core Idea: </strong>
+                      {activeLevelData.whatItMeans}
+                    </p>
+                  )}
+                  {!isConcise && activeLevelData.whyItMatters && (
+                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <strong className="text-navy-900 dark:text-white">Why It Matters: </strong>
+                      {activeLevelData.whyItMatters}
+                    </p>
+                  )}
+                  {activeLevelData.howItWorks && (
+                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+                      <strong className="text-navy-900 dark:text-white">How to Master It: </strong>
+                      {activeLevelData.howItWorks}
+                    </p>
+                  )}
+                  {activeLevelData.realWorldUse && (
+                    <p className="text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 rounded-lg text-xs font-medium">
+                      <strong>Real-World Application: </strong>
+                      {activeLevelData.realWorldUse}
+                    </p>
+                  )}
+                  {activeLevelData.commonMistakes && (
+                    <p className="text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 rounded-lg text-xs font-medium">
+                      <strong>Common Exam Mistakes to Avoid: </strong>
+                      {activeLevelData.commonMistakes}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {(Array.isArray(exp.learningObjectives) || Array.isArray(exp.prerequisites)) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+                  {Array.isArray(exp.learningObjectives) && (
+                    <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900">
+                      <div className="font-bold text-emerald-800 dark:text-emerald-300 mb-1">Learning Objectives</div>
+                      <ul className="list-disc list-inside space-y-1 text-slate-700 dark:text-slate-300">
+                        {exp.learningObjectives.map((lo, idx) => <li key={idx}>{lo}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {Array.isArray(exp.prerequisites) && (
+                    <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900">
+                      <div className="font-bold text-amber-800 dark:text-amber-300 mb-1">Prerequisite Concepts &amp; Watchouts</div>
+                      <ul className="list-disc list-inside space-y-1 text-slate-700 dark:text-slate-300">
+                        {exp.prerequisites.map((pr, idx) => <li key={idx}>{pr}</li>)}
+                        {Array.isArray(exp.commonMistakes) && exp.commonMistakes.slice(0, 1).map((cm, idx) => <li key={`m-${idx}`}><strong>Avoid:</strong> {cm}</li>)}
+                      </ul>
                     </div>
                   )}
                 </div>
-              );
-            })()}
-
-            {/* SVG Educational Diagram if present */}
-            {chapter.diagram_svg && (
-              <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
-                <h2 className="text-lg font-extrabold text-navy-900 dark:text-white">Concept Diagram</h2>
-                <div dangerouslySetInnerHTML={{ __html: chapter.diagram_svg }} />
-              </div>
-            )}
-
-            {/* Key Definitions */}
-            <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-              <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Important Definitions</h2>
-              {chapter.key_definitions.length === 0 ? (
-                <p className="text-sm text-slate-500">No key definitions added for this chapter yet.</p>
-              ) : (
-                <div className="space-y-3">
-                  {chapter.key_definitions.map((def, idx) => (
-                    <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/70 dark:border-slate-700/60">
-                      <div className="font-bold text-navy-900 dark:text-sky-300 text-sm">{def.term}</div>
-                      <p className="text-sm text-slate-700 dark:text-slate-300 mt-1">{def.definition}</p>
-                    </div>
-                  ))}
-                </div>
               )}
             </div>
+          );
+        })() : null;
 
-            {/* Formulas & Key Rules */}
-            {chapter.formulas_diagrams.length > 0 && (
-              <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-                <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Formulas &amp; Key Highlights</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {chapter.formulas_diagrams.map((f, idx) => (
-                    <div key={idx} className="p-4 rounded-xl bg-electric-50/70 dark:bg-navy-800 border border-electric-100 dark:border-slate-700">
-                      <div className="text-xs font-bold uppercase text-electric-600 dark:text-sky-400">{f.name}</div>
-                      <div className="math-block text-sm font-bold text-navy-900 dark:text-white mt-1.5">{f.formula}</div>
-                      {f.note && <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{f.note}</div>}
-                    </div>
-                  ))}
+        const definitionsCard = (
+          <div key="defs" className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Important Definitions</h2>
+            {chapter.key_definitions.length === 0 ? (
+              <p className="text-sm text-slate-500">No key definitions added for this chapter yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {chapter.key_definitions.map((def, idx) => (
+                  <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-navy-800/70 border border-slate-200/70 dark:border-slate-700/60">
+                    <div className="font-bold text-navy-900 dark:text-sky-300 text-sm">{def.term}</div>
+                    <p className="text-sm text-slate-700 dark:text-slate-300 mt-1">{def.definition}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+
+        const formulasCard = chapter.formulas_diagrams.length > 0 ? (
+          <div key="formulas" className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Formulas &amp; Key Highlights</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {chapter.formulas_diagrams.map((f, idx) => (
+                <div key={idx} className="p-4 rounded-xl bg-electric-50/70 dark:bg-navy-800 border border-electric-100 dark:border-slate-700">
+                  <div className="text-xs font-bold uppercase text-electric-600 dark:text-sky-400">{f.name}</div>
+                  <div className="math-block text-sm font-bold text-navy-900 dark:text-white mt-1.5">{f.formula}</div>
+                  {f.note && <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{f.note}</div>}
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
+          </div>
+        ) : null;
 
-            {/* Practice Exercises */}
-            {chapter.practice_exercises.length > 0 && (
-              <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
-                <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Practice Exercises</h2>
-                <ol className="list-decimal list-inside space-y-2 text-sm text-slate-700 dark:text-slate-300">
-                  {chapter.practice_exercises.map((ex, i) => (
-                    <li key={i} className="leading-relaxed">{ex}</li>
-                  ))}
-                </ol>
-              </div>
-            )}
+        const exercisesCard = chapter.practice_exercises.length > 0 ? (
+          <div key="exercises" className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+            <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">Practice Exercises</h2>
+            <ol className="list-decimal list-inside space-y-2 text-sm text-slate-700 dark:text-slate-300">
+              {chapter.practice_exercises.map((ex, i) => (
+                <li key={i} className="leading-relaxed">{ex}</li>
+              ))}
+            </ol>
+          </div>
+        ) : null;
+
+        const orderedCards = isPracticeFirst
+          ? [exercisesCard, explanationCard, diagramCard, formulasCard, definitionsCard]
+          : isExamplesFirst
+          ? [explanationCard, isVisualFirst ? diagramCard : null, formulasCard, exercisesCard, definitionsCard, !isVisualFirst ? diagramCard : null]
+          : [isVisualFirst ? diagramCard : null, explanationCard, !isVisualFirst ? diagramCard : null, definitionsCard, formulasCard, exercisesCard];
+
+        return (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-8 space-y-8">
+            {orderedCards}
           </div>
 
           {/* Right Sidebar */}
@@ -680,7 +719,8 @@ export default function ChapterDetailPage() {
             )}
           </aside>
         </div>
-      )}
+        );
+      })()}
 
       {activeTab === 'pdfs' && (
         <div className="space-y-4">

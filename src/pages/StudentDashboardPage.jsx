@@ -36,6 +36,8 @@ export default function StudentDashboardPage() {
     toggleReducedMotion,
     defaultExplanationLevel,
     setDefaultExplanationLevel,
+    learningPrefs,
+    setLearningPrefs,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -190,10 +192,16 @@ export default function StudentDashboardPage() {
     try {
       const res = await apiFetch('/api/auth/me', {
         method: 'PATCH',
-        body: JSON.stringify(profileForm),
+        body: JSON.stringify({
+          ...profileForm,
+          preferences: {
+            ...learningPrefs,
+            explanationLevel: defaultExplanationLevel,
+          },
+        }),
       });
       setUser(res.user);
-      notify('Profile updated!', 'success');
+      notify('Profile & learning preferences saved across TOP KARO!', 'success');
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -796,7 +804,7 @@ export default function StudentDashboardPage() {
 
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-3">
               <div>
-                <label className="block text-xs font-bold mb-1">Default Chapter Explanation Style</label>
+                <label className="block text-xs font-bold mb-1">Default Chapter Explanation Level</label>
                 <select
                   value={defaultExplanationLevel}
                   onChange={(e) => setDefaultExplanationLevel(e.target.value)}
@@ -808,6 +816,70 @@ export default function StudentDashboardPage() {
                   <option value="advanced">Supplementary Advanced Enrichment</option>
                 </select>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold mb-1">Learning Sequence</label>
+                  <select
+                    value={learningPrefs.learningApproach}
+                    onChange={(e) => setLearningPrefs({ ...learningPrefs, learningApproach: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-xs font-semibold"
+                  >
+                    <option value="concept-first">Concept-First (Definitions → Examples)</option>
+                    <option value="examples-first">Examples-First (Formulas &amp; Apps First)</option>
+                    <option value="practice-first">Practice-First (Exercises &amp; Quiz First)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Teaching Density</label>
+                  <select
+                    value={learningPrefs.explanationStyle}
+                    onChange={(e) => setLearningPrefs({ ...learningPrefs, explanationStyle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-xs font-semibold"
+                  >
+                    <option value="detailed">Detailed Step-by-Step Notes</option>
+                    <option value="concise">Short / Overview-First Mode</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Visual vs Text Mode</label>
+                  <select
+                    value={learningPrefs.supportMode}
+                    onChange={(e) => setLearningPrefs({ ...learningPrefs, supportMode: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-xs font-semibold"
+                  >
+                    <option value="balanced">Balanced (Text + Visual)</option>
+                    <option value="visual">Visual Diagrams First</option>
+                    <option value="text">Text &amp; Structured Points Focus</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Session Length &amp; Reminders</label>
+                  <div className="flex gap-2">
+                    <select
+                      value={learningPrefs.sessionDuration}
+                      onChange={(e) => setLearningPrefs({ ...learningPrefs, sessionDuration: Number(e.target.value) })}
+                      className="flex-1 px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-xs font-semibold"
+                    >
+                      <option value={25}>25 min</option>
+                      <option value={35}>35 min</option>
+                      <option value={45}>45 min</option>
+                      <option value={60}>60 min</option>
+                    </select>
+                    <select
+                      value={learningPrefs.reminderFrequency}
+                      onChange={(e) => setLearningPrefs({ ...learningPrefs, reminderFrequency: e.target.value })}
+                      className="flex-1 px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-800 text-xs font-semibold"
+                    >
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                      <option value="exam_only">Exam-Only</option>
+                      <option value="off">Off</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"

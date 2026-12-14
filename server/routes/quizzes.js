@@ -119,7 +119,9 @@ router.get('/:id', (req, res) => {
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN difficulty = 'easy' THEN 1 ELSE 0 END) AS easy,
               SUM(CASE WHEN difficulty = 'medium' THEN 1 ELSE 0 END) AS medium,
-              SUM(CASE WHEN difficulty = 'hard' THEN 1 ELSE 0 END) AS hard
+              SUM(CASE WHEN difficulty = 'hard' THEN 1 ELSE 0 END) AS hard,
+              SUM(CASE WHEN question_type = 'assertion_reason' THEN 1 ELSE 0 END) AS assertion_reason,
+              SUM(CASE WHEN question_type = 'case_based' THEN 1 ELSE 0 END) AS case_based
        FROM quiz_questions WHERE quiz_id = ?`
     )
     .get(quiz.id);

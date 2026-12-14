@@ -1477,3 +1477,125 @@ export function getStarterChaptersForSubject(classNum, subjectSlug) {
   }
   return list;
 }
+
+export function buildSubjectMetadata(classNum, subj) {
+  const slug = subj.slug;
+  const isPrimary = classNum <= 5;
+  const isMiddle = classNum >= 6 && classNum <= 8;
+  const isBasicMath = classNum === 10 && slug === 'mathematics-basic';
+  const isStandardMath = classNum === 10 && slug === 'mathematics';
+
+  const marksScheme = isPrimary || isMiddle
+    ? 'School-designed Periodic Assessments, Oral/Reading Fluency, Portfolio & Holistic Activity Rubrics (NCF-FS / NCF-SE 2026–27).'
+    : classNum === 9 || classNum === 10
+    ? '80 Marks Theory + 20 Marks Internal Assessment (Periodic Test 5M · Portfolio 5M · Subject Enrichment/Practical 5M · Multiple Assessment 5M).'
+    : ['physics', 'chemistry', 'biology', 'computer-science', 'informatics-practices', 'geography', 'psychology'].includes(slug)
+    ? '70 Marks Theory + 30 Marks Practical Examination (Experiments, Records, Project & Viva Voce).'
+    : '80 Marks Theory + 20 Marks Internal Project / ASL / Practical File & Viva Voce.';
+
+  const frameworkLabel = isPrimary || isMiddle
+    ? 'NCERT NCF-FS / NCF-SE & School-Aligned Curriculum (Not Centrally Prescribed Board Examination)'
+    : `Official CBSE ${classNum >= 11 ? 'Senior Secondary' : 'Secondary'} Syllabus (2026–27 · Subject Code ${subj.code || 'Core'})`;
+
+  const blueprints = {
+    mathematics: isStandardMath
+      ? [
+          { unit: 'Number Systems', marks: 6 },
+          { unit: 'Algebra (Polynomials, Linear Eq, Quadratics, AP)', marks: 20 },
+          { unit: 'Coordinate Geometry', marks: 6 },
+          { unit: 'Geometry (Triangles & Circles)', marks: 15 },
+          { unit: 'Trigonometry & Applications', marks: 12 },
+          { unit: 'Mensuration (Area & Surface Area/Volume)', marks: 10 },
+          { unit: 'Statistics & Probability', marks: 11 },
+        ]
+      : [
+          { unit: 'Foundations, Number Systems & Algebra', marks: 26 },
+          { unit: 'Geometry, Coordinate & Mensuration', marks: 31 },
+          { unit: 'Trigonometry / Calculus / Vectors & Probability', marks: 23 },
+        ],
+    'mathematics-basic': [
+      { unit: 'Direct Formula & Concept Recall (Remembering/Understanding ~75%)', marks: 60 },
+      { unit: 'Routine NCERT Textbook Applications (~15%)', marks: 12 },
+      { unit: 'Structured Case-Based Everyday Problems (~10%)', marks: 8 },
+    ],
+    science: [
+      { unit: 'Chemical Substances — Nature & Behaviour', marks: 25 },
+      { unit: 'World of Living (Life Processes, Control, Reproduction, Heredity)', marks: 25 },
+      { unit: 'Natural Phenomena (Light & Human Eye)', marks: 12 },
+      { unit: 'Effects of Current & Magnetic Effects + Our Environment', marks: 18 },
+    ],
+    'social-science': [
+      { unit: 'India & Contemporary World (History + 2M Map)', marks: 20 },
+      { unit: 'Contemporary India (Geography + 3M Map)', marks: 20 },
+      { unit: 'Democratic Politics (Political Science)', marks: 20 },
+      { unit: 'Understanding Economic Development (Economics)', marks: 20 },
+    ],
+    english: [
+      { unit: 'Section A: Reading Skills (Unseen Passages)', marks: 20 },
+      { unit: 'Section B: Grammar & Creative Writing Skills', marks: 20 },
+      { unit: 'Section C: Literature (First Flight / Footprints / Textbook)', marks: 40 },
+    ],
+    physics: [
+      { unit: 'Electrostatics & Current Electricity', marks: 16 },
+      { unit: 'Magnetism, EMI & AC', marks: 17 },
+      { unit: 'EM Waves & Optics', marks: 18 },
+      { unit: 'Dual Nature, Atoms, Nuclei & Semiconductors', marks: 19 },
+    ],
+    chemistry: [
+      { unit: 'Physical Chemistry (Solutions, Electrochemistry, Kinetics)', marks: 23 },
+      { unit: 'Inorganic Chemistry (d/f-Block & Coordination Compounds)', marks: 14 },
+      { unit: 'Organic Chemistry (Haloalkanes to Biomolecules)', marks: 33 },
+    ],
+    biology: [
+      { unit: 'Reproduction & Genetics/Evolution', marks: 36 },
+      { unit: 'Biology in Human Welfare & Biotechnology', marks: 24 },
+      { unit: 'Ecology and Environment', marks: 10 },
+    ],
+    accountancy: [
+      { unit: 'Accounting for Partnership Firms', marks: 36 },
+      { unit: 'Accounting for Companies', marks: 24 },
+      { unit: 'Analysis of Financial Statements & Cash Flow', marks: 20 },
+    ],
+    economics: [
+      { unit: 'National Income, Money, Banking & Govt Budget / Micro Foundations', marks: 40 },
+      { unit: 'Indian Economic Development / Statistical Tools', marks: 40 },
+    ],
+  };
+
+  const units = blueprints[slug] || [
+    { unit: `Core Conceptual Foundations (${subj.name})`, marks: 35 },
+    { unit: 'Competency, Case-Based & Source Application', marks: 25 },
+    { unit: 'Structured Short/Long Answer & Internal Project', marks: 20 },
+  ];
+
+  const objectives = [
+    `Build deep conceptual clarity across every chapter in ${subj.textbook || subj.name} without rote memorisation.`,
+    `Practise NCERT in-text examples, back exercises, and competency/case-based reasoning appropriate for Class ${classNum}.`,
+    isBasicMath
+      ? 'Master direct NCERT Mathematics Basic (Code 241) skills cleanly; remember Class 11 Standard Math (041) later requires clearing Standard (041).'
+      : `Apply ${subj.name} ideas to everyday life, real experiments/projects, and structured CBSE examination answers.`,
+  ];
+
+  const prerequisites =
+    classNum <= 2
+      ? ['Everyday observation, basic counting/phonics readiness, and curiosity with school/parent guidance.']
+      : [
+          `Core concepts from Class ${classNum - 1} ${subj.name} (if gaps exist, start chapters at Beginner-Friendly Intuition level first).`,
+          'Comfort reading NCERT definitions carefully and solving textbook worked examples step by step.',
+        ];
+
+  return {
+    syllabus: {
+      framework: frameworkLabel,
+      session: '2026-27',
+      assessmentStructure: marksScheme,
+      examPatternNote:
+        classNum >= 10
+          ? 'CBSE Board 2027 Pattern: ~50% Competency-Focused Questions (MCQs, Assertion-Reason, Case/Source-Based), 20% Select Response, and 30% Constructed Short/Long Answers.'
+          : 'Focus on conceptual comprehension, classroom activities, projects, and progressive question practice.',
+      units,
+    },
+    learningObjectives: objectives,
+    prerequisites,
+  };
+}
